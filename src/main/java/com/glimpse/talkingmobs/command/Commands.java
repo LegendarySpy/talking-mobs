@@ -48,7 +48,9 @@ public class Commands {
 
 	private static void build(CommandDispatcher<FabricClientCommandSource> dispatcher) {
 		LiteralArgumentBuilder<FabricClientCommandSource> root = ClientCommands.literal(ROOT)
-				.executes(Commands::status);
+				.executes(Commands::openSettings);
+
+		root.then(ClientCommands.literal("status").executes(Commands::status));
 
 		root.then(ClientCommands.literal("use")
 				.then(ClientCommands.argument("provider", StringArgumentType.word())
@@ -101,7 +103,12 @@ public class Commands {
 
 		LiteralCommandNode<FabricClientCommandSource> node = dispatcher.register(root);
 		dispatcher.register(ClientCommands.literal(ALIAS).redirect(node)
-				.executes(Commands::status));
+				.executes(Commands::openSettings));
+	}
+
+	private static int openSettings(CommandContext<FabricClientCommandSource> context) {
+		TalkingMobs.openSettings();
+		return 1;
 	}
 
 	private static int use(CommandContext<FabricClientCommandSource> context, String id) {
@@ -114,9 +121,6 @@ public class Commands {
 		List<String> serving = new ArrayList<>();
 
 		if (provider.chat()) {
-			if (!provider.endpoint().isBlank() && !provider.endpoint().equals(settings.llmEndpoint)) {
-				settings.llmApiKey = "";
-			}
 			settings.llmProvider = provider.id();
 			if (!provider.endpoint().isBlank()) {
 				settings.llmEndpoint = provider.endpoint();
@@ -124,10 +128,6 @@ public class Commands {
 			serving.add("replies");
 		}
 		if (provider.speech()) {
-			if (!provider.endpoint().isBlank()
-					&& !provider.endpoint().equals(settings.speechEndpoint)) {
-				settings.speechApiKey = "";
-			}
 			settings.speechProvider = provider.id();
 			if (!provider.endpoint().isBlank()) {
 				settings.speechEndpoint = provider.endpoint();
@@ -302,11 +302,8 @@ public class Commands {
 		String key = raw.trim();
 		boolean clearing = key.equalsIgnoreCase("clear") || key.equalsIgnoreCase("none");
 		Settings settings = settings();
-		if (speech) {
-			settings.speechApiKey = clearing ? "" : key;
-		} else {
-			settings.llmApiKey = clearing ? "" : key;
-		}
+		settings.saveKey(speech ? settings.speechProvider : settings.llmProvider,
+				clearing ? null : key);
 		TalkingMobs.saveConfig();
 		ModelCatalog.invalidate();
 		String source = speech ? settings.speechKeySource() : settings.llmKeySource();
@@ -412,7 +409,8 @@ public class Commands {
 		Minecraft client = Minecraft.getInstance();
 
 		feedback(context, "Talking Mobs");
-		feedback(context, "  Listening: " + Providers.label(settings.speechProvider) + " at "
+		feedback(context, "  Listening: " + Providers.label(settings.speechProvider)
+				+ (settings.isGlimpse() ? " (on-device)" : " (sent to a server)") + " at "
 				+ Http.base(settings.speechEndpoint) + (settings.speechModel.isBlank()
 						? " (server default)" : " using " + settings.speechModel));
 		feedback(context, "    key: " + settings.speechKeySource());
@@ -433,7 +431,8 @@ public class Commands {
 				+ TalkingMobs.gossip.size() + " rumours going around");
 		feedback(context, "  Places: " + (TalkingMobs.places.names().isEmpty()
 				? "none named yet" : String.join(", ", TalkingMobs.places.names())));
-		feedback(context, "  Run /" + ALIAS + " test to check it all works.");
+		feedback(context, "  /" + ALIAS + " opens the settings screen, /" + ALIAS
+				+ " test checks it all works.");
 		return 1;
 	}
 

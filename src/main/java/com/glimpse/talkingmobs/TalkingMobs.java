@@ -23,6 +23,7 @@ import com.glimpse.talkingmobs.render.Bubble;
 import com.glimpse.talkingmobs.render.BubbleRenderer;
 import com.glimpse.talkingmobs.render.PovCamera;
 import com.glimpse.talkingmobs.render.Voice;
+import com.glimpse.talkingmobs.ui.SettingsScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -70,6 +71,8 @@ public class TalkingMobs implements ClientModInitializer {
 	private static Path configFile;
 	private static long configStamp;
 	private static KeyMapping talkKey;
+	private static KeyMapping settingsKey;
+	private static boolean settingsWanted;
 
 	private static final MicRecorder RECORDER = new MicRecorder();
 	private static volatile boolean busy;
@@ -106,6 +109,12 @@ public class TalkingMobs implements ClientModInitializer {
 				GLFW.GLFW_KEY_V,
 				KeyMapping.Category.GAMEPLAY));
 
+		settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.talkingmobs.settings",
+				InputConstants.Type.KEYSYM,
+				InputConstants.UNKNOWN.getValue(),
+				KeyMapping.Category.MISC));
+
 		Commands.register();
 		BubbleRenderer.register();
 		ClientTickEvents.END_CLIENT_TICK.register(TalkingMobs::tick);
@@ -136,7 +145,7 @@ public class TalkingMobs implements ClientModInitializer {
 		}
 	}
 
-	private static final ExecutorService CHORES = Executors.newSingleThreadExecutor(runnable -> {
+	private static final ExecutorService CHORES = Executors.newFixedThreadPool(3, runnable -> {
 		Thread thread = new Thread(runnable, "talkingmobs-chores");
 		thread.setDaemon(true);
 		return thread;
@@ -153,6 +162,14 @@ public class TalkingMobs implements ClientModInitializer {
 
 	public static void chore(Runnable work) {
 		CHORES.submit(work);
+	}
+
+	public static void onClient(Runnable work) {
+		Minecraft.getInstance().execute(work);
+	}
+
+	public static void openSettings() {
+		settingsWanted = true;
 	}
 
 	private static void resolveSpeechModel() {
@@ -213,6 +230,15 @@ public class TalkingMobs implements ClientModInitializer {
 		}
 		if (config.ambient && ticks % 40 == 0) {
 			ambientTick(client);
+		}
+
+		if (settingsKey.consumeClick()) {
+			settingsWanted = true;
+		}
+		if (settingsWanted) {
+			settingsWanted = false;
+			client.setScreenAndShow(new SettingsScreen());
+			return;
 		}
 
 		boolean down = talkKey.isDown();

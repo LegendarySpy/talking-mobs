@@ -4,6 +4,8 @@ import com.glimpse.talkingmobs.net.Providers;
 import com.glimpse.talkingmobs.util.JsonStore;
 
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class Settings {
 	private static final String GLIMPSE = "glimpse";
@@ -23,6 +25,8 @@ public class Settings {
 	public String llmEndpoint = LM_STUDIO_ENDPOINT;
 	public String llmModel = "";
 	public String llmApiKey = "";
+
+	public Map<String, String> apiKeys = new LinkedHashMap<>();
 
 	public int llmMaxTokens = 1024;
 
@@ -60,31 +64,45 @@ public class Settings {
 	}
 
 	public String speechKey() {
-		return key(speechApiKey, speechProvider);
+		return keyFor(speechProvider);
 	}
 
 	public String llmKey() {
-		return key(llmApiKey, llmProvider);
+		return keyFor(llmProvider);
 	}
 
-	private static String key(String saved, String provider) {
+	private String keyFor(String provider) {
+		String saved = apiKeys.get(provider);
 		if (saved != null && !saved.isBlank()) {
 			return saved.trim();
 		}
 		return Providers.keyFromEnvironment(provider);
 	}
 
+	public void saveKey(String provider, String value) {
+		if (value == null || value.isBlank()) {
+			apiKeys.remove(provider);
+		} else {
+			apiKeys.put(provider, value.trim());
+		}
+	}
+
+	public boolean hasSavedKey(String provider) {
+		String saved = apiKeys.get(provider);
+		return saved != null && !saved.isBlank();
+	}
+
 	public String speechKeySource() {
-		return keySource(speechApiKey, speechProvider);
+		return keySource(speechProvider);
 	}
 
 	public String llmKeySource() {
-		return keySource(llmApiKey, llmProvider);
+		return keySource(llmProvider);
 	}
 
-	private static String keySource(String saved, String provider) {
-		if (saved != null && !saved.isBlank()) {
-			return "saved in settings.json";
+	private String keySource(String provider) {
+		if (hasSavedKey(provider)) {
+			return "saved for " + Providers.label(provider);
 		}
 		Providers.Provider known = Providers.byId(provider);
 		if (known == null || known.keyEnv() == null) {
@@ -118,14 +136,27 @@ public class Settings {
 		settings.output = or(settings.output, BUBBLE);
 		settings.speechProvider = known(settings.speechProvider, settings.speechEndpoint, true);
 		settings.llmProvider = known(settings.llmProvider, settings.llmEndpoint, false);
+		if (settings.apiKeys == null) {
+			settings.apiKeys = new LinkedHashMap<>();
+		}
+		settings.adopt(settings.speechApiKey, settings.speechProvider);
+		settings.speechApiKey = "";
+		settings.adopt(settings.llmApiKey, settings.llmProvider);
+		settings.llmApiKey = "";
 		return settings;
 	}
 
-	private static String known(String provider, String endpoint, boolean speech) {
-		if (Providers.byId(provider) != null && !"custom".equalsIgnoreCase(provider)) {
-			return provider;
+	private void adopt(String legacy, String provider) {
+		if (legacy != null && !legacy.isBlank()) {
+			apiKeys.putIfAbsent(provider, legacy.trim());
 		}
-		return Providers.identify(endpoint, speech);
+	}
+
+	private static String known(String provider, String endpoint, boolean speech) {
+		Providers.Provider found = Providers.byId(provider);
+		boolean usable = found != null && !"custom".equalsIgnoreCase(provider)
+				&& (speech ? found.speech() : found.chat());
+		return usable ? provider : Providers.identify(endpoint, speech);
 	}
 
 	private static String or(String value, String fallback) {

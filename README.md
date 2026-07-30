@@ -20,39 +20,46 @@ This is a tech demo. It exists to show what a dictation engine is good for once 
 
 - Minecraft 26.2 with Fabric Loader 0.19.3+ and Fabric API
 - Java 25
-- [Glimpse](https://tryglimpse.cc) for speech, with its local API running: `glimpse api start`
+- [Glimpse](https://tryglimpse.cc) for speech, with its local API running: `glimpse api start`. This is what does the listening, on-device.
 - Somewhere to get replies from: LM Studio, Ollama, llama.cpp, or a hosted provider
 
 macOS and Windows.
 
 ## Setup
 
-One command points everything at a provider, reads the key from your environment, and then proves it actually works:
+Type `/tm` in game. That opens a settings screen: pick a provider, paste an endpoint or a key, step through the models the server actually offers, and press **Test**.
+
+```
+Listening   [ Glimpse        ]   on this machine
+Endpoint    [ http://127.0.0.1:11435    ]
+API key     [ none needed               ]
+Model       [ whisper_large_v3_turbo  ] [>]
+
+Replies     [ Groq           ]
+Endpoint    [ https://api.groq.com/openai/v1 ]
+API key     [ ****************          ]
+Model       [ qwen/qwen3.6-27b        ] [>]
+
+[ Test ]                          [ Done ]
+```
+
+The key field is masked as you type and is never filled in with the key you already have, so the real value is never drawn on screen. Leaving it blank keeps whatever is saved; its placeholder tells you where the current key comes from. There is a bindable key for the screen under Controls, if you would rather not type a command.
+
+If you prefer chat, one command does the same job:
 
 ```
 /tm use groq
 ```
 
-```
-Groq will handle replies and listening.
-Checking it over...
-[ok]   Microphone: ready at 16 kHz mono
-[ok]   Speech: Groq at https://api.groq.com/openai/v1 answered in 412 ms
-[ok]   Model: qwen3.6-27b
-[ok]   Reply: Groq at https://api.groq.com/openai/v1 replied in 380 ms (24 in, 6 out)
-```
+That points **replies** at Groq, takes the key from `GROQ_API_KEY` if it is set, and immediately runs a real round trip to prove it works.
 
-Providers that only serve one half leave the other alone, so `/tm use lmstudio` switches replies to your own machine while Glimpse keeps doing the listening.
+Listening stays with Glimpse, which is the point: your voice is transcribed on your own machine and the audio never leaves it. If you really want transcription to happen on someone else's server, `/tm speech endpoint <url>` will do it, but nothing steers you there.
 
-Keys are read from the provider's usual environment variable (`GROQ_API_KEY`, `OPENAI_API_KEY`, and so on), so a key never has to be written to disk. If you would rather save one, `/tm llm key <key>` does that instead. Keys are never printed back to you, not even partially.
-
-Known providers: `glimpse`, `lmstudio`, `ollama`, `llamacpp`, `groq`, `openai`, `openrouter`, `cerebras`, `together`, `mistral`, `custom`.
+Providers for replies: `lmstudio`, `ollama`, `llamacpp`, `groq`, `openai`, `openrouter`, `cerebras`, `together`, `mistral`, `custom`. Keys come from that provider's usual environment variable (`GROQ_API_KEY`, `OPENAI_API_KEY`, and so on), so a key need never be written to disk. Keys are never printed back to you, not even partially.
 
 ### When it does not work
 
-```
-/tm test
-```
+Press **Test** on the settings screen, or run `/tm test`.
 
 Every check names the actual cause rather than a status code. `nothing is listening at http://127.0.0.1:1234` is a different problem from `the API key was rejected`, and neither is `no such endpoint here; check the URL, and the model name`. The speech check transcribes a fraction of a second of silence, which exercises the real path instead of only asking whether the door opens.
 
@@ -62,8 +69,9 @@ Every check names the actual cause rather than a status code. `nothing is listen
 
 | Command | |
 | --- | --- |
-| `/tm` | what is configured right now |
-| `/tm use <provider>` | point everything at a provider and test it |
+| `/tm` | open the settings screen |
+| `/tm status` | what is configured right now, as text |
+| `/tm use <provider>` | point replies at a provider and test it |
 | `/tm test` | why it is not working |
 | `/tm models [chat\|speech]` | what this provider actually offers, fetched live |
 | `/tm say <words>` | talk without the microphone |

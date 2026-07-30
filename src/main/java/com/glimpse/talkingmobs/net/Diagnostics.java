@@ -40,10 +40,18 @@ public final class Diagnostics {
 
 	private static Check glimpseInstalled() {
 		String path = GlimpseCli.path();
-		return path == null
-				? new Check(Result.WARN, "Glimpse CLI",
-						"not found, so speech models cannot be listed. The API still works if it is running.")
-				: new Check(Result.PASS, "Glimpse CLI", path);
+		if (path == null) {
+			return new Check(Result.WARN, "Glimpse",
+					"not installed, so your voice has nowhere on-device to go. "
+							+ "Get it from tryglimpse.cc");
+		}
+		List<String> models = GlimpseCli.models();
+		return models.isEmpty()
+				? new Check(Result.WARN, "Glimpse",
+						path + ", but no speech model is installed yet. Add one in Glimpse.")
+				: new Check(Result.PASS, "Glimpse",
+						models.size() + " speech model" + (models.size() == 1 ? "" : "s")
+								+ " installed, running on-device");
 	}
 
 	private static void speech(Settings settings, List<Check> checks) {
