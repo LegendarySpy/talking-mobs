@@ -1,5 +1,7 @@
 package com.glimpse.talkingmobs.util;
 
+import com.glimpse.talkingmobs.TalkingMobs;
+
 import java.nio.file.Path;
 
 public abstract class SavedFile {
@@ -16,6 +18,7 @@ public abstract class SavedFile {
 		try {
 			JsonStore.save(file, this);
 		} catch (RuntimeException err) {
+			TalkingMobs.LOG.warn("Talking Mobs could not write {}", file.getFileName(), err);
 		}
 	}
 }
