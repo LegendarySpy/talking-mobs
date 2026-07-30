@@ -1,5 +1,6 @@
 package com.glimpse.talkingmobs.net;
 
+import com.glimpse.talkingmobs.TalkingMobs;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -14,6 +15,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.TimeUnit;
 
 public class GlimpseCli {
@@ -46,15 +48,25 @@ public class GlimpseCli {
 		return resolved;
 	}
 
-	private static List<String> cachedModels = List.of();
-	private static long cachedAt;
+	private static volatile List<String> cachedModels = List.of();
+	private static volatile long cachedAt;
+	private static final AtomicBoolean READING = new AtomicBoolean();
 
 	public static List<String> cached() {
 		return cachedModels;
 	}
 
-	public static boolean stale() {
-		return System.currentTimeMillis() - cachedAt > 60_000;
+	public static void warm() {
+		if (System.currentTimeMillis() - cachedAt < 60_000 || !READING.compareAndSet(false, true)) {
+			return;
+		}
+		TalkingMobs.chore(() -> {
+			try {
+				models();
+			} finally {
+				READING.set(false);
+			}
+		});
 	}
 
 	public static List<String> models() {

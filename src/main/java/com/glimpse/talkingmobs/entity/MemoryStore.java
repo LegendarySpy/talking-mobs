@@ -53,7 +53,7 @@ public class MemoryStore extends SavedFile {
 		return NAMES[random.nextInt(NAMES.length)];
 	}
 
-	public List<LlmClient.Turn> history(UUID uuid) {
+	public synchronized List<LlmClient.Turn> history(UUID uuid) {
 		Conversation conversation = conversations.get(uuid.toString());
 		if (conversation == null) {
 			return List.of();
@@ -85,12 +85,12 @@ public class MemoryStore extends SavedFile {
 		}
 	}
 
-	public void noteGrievance(UUID uuid) {
+	public synchronized void noteGrievance(UUID uuid) {
 		conversations.computeIfAbsent(uuid.toString(), key -> new Conversation()).grievances++;
 		save();
 	}
 
-	public void record(UUID uuid, String userMessage, String reply, int maxTurns) {
+	public synchronized void record(UUID uuid, String userMessage, String reply, int maxTurns) {
 		Conversation conversation = conversations.computeIfAbsent(uuid.toString(), key -> new Conversation());
 		conversation.exchanges++;
 		if (conversation.archive == null) {
@@ -110,7 +110,7 @@ public class MemoryStore extends SavedFile {
 		save();
 	}
 
-	public String recall(UUID uuid, String topic) {
+	public synchronized String recall(UUID uuid, String topic) {
 		Conversation conversation = conversations.get(uuid.toString());
 		if (conversation == null || conversation.archive == null || conversation.archive.isEmpty()) {
 			return "nothing at all; this is the first you have spoken";
@@ -136,12 +136,12 @@ public class MemoryStore extends SavedFile {
 		return conversation != null && conversation.exchanges > 0;
 	}
 
-	public void forget(UUID uuid) {
+	public synchronized void forget(UUID uuid) {
 		conversations.remove(uuid.toString());
 		save();
 	}
 
-	public void forgetAll() {
+	public synchronized void forgetAll() {
 		conversations.clear();
 		save();
 	}

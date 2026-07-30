@@ -1,5 +1,6 @@
 package com.glimpse.talkingmobs.net;
 
+import com.glimpse.talkingmobs.TalkingMobs;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -19,6 +20,7 @@ public final class ModelCatalog {
 	}
 
 	private static final Map<String, Cached> CACHE = new ConcurrentHashMap<>();
+	private static final java.util.Set<String> REFRESHING = ConcurrentHashMap.newKeySet();
 
 	private ModelCatalog() {
 	}
@@ -28,9 +30,22 @@ public final class ModelCatalog {
 		return hit == null ? List.of() : hit.ids();
 	}
 
-	public static boolean stale(String endpoint, String apiKey) {
-		Cached hit = CACHE.get(key(endpoint, apiKey));
-		return hit == null || System.currentTimeMillis() - hit.at() > FRESH_MILLIS;
+	public static void warm(String endpoint, String apiKey) {
+		String cacheKey = key(endpoint, apiKey);
+		Cached hit = CACHE.get(cacheKey);
+		if (hit != null && System.currentTimeMillis() - hit.at() < FRESH_MILLIS) {
+			return;
+		}
+		if (!REFRESHING.add(cacheKey)) {
+			return;
+		}
+		TalkingMobs.chore(() -> {
+			try {
+				refresh(endpoint, apiKey);
+			} finally {
+				REFRESHING.remove(cacheKey);
+			}
+		});
 	}
 
 	public static List<String> refresh(String endpoint, String apiKey) {

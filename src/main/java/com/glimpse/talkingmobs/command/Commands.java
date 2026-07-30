@@ -514,9 +514,7 @@ public class Commands {
 			CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
 		Settings settings = settings();
 		if (settings.isGlimpse()) {
-			if (GlimpseCli.stale()) {
-				TalkingMobs.chore(GlimpseCli::models);
-			}
+			GlimpseCli.warm();
 			return offer(builder, GlimpseCli.cached());
 		}
 		return offer(builder, warmed(settings.speechEndpoint, settings.speechKey(), true));
@@ -529,9 +527,7 @@ public class Commands {
 	}
 
 	private static List<String> warmed(String endpoint, String key, boolean speech) {
-		if (ModelCatalog.stale(endpoint, key)) {
-			TalkingMobs.chore(() -> ModelCatalog.refresh(endpoint, key));
-		}
+		ModelCatalog.warm(endpoint, key);
 		return ModelCatalog.suggestions(endpoint, key, speech);
 	}
 

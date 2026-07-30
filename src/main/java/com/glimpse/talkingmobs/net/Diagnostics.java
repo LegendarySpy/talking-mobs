@@ -98,12 +98,13 @@ public final class Diagnostics {
 
 		try {
 			long started = System.currentTimeMillis();
-			LlmClient.Completion reply = LlmClient.complete(settings, "Reply with the word ready.", 64);
+			LlmClient.Completion reply = LlmClient.complete(settings, "Reply with the word ready.");
 			long took = System.currentTimeMillis() - started;
 			if (reply.text().isBlank()) {
 				checks.add(new Check(Result.FAIL, "Reply",
-						"the model spent its whole budget thinking and never spoke. Raise it with "
-								+ "/tm set tokens, or pick a model without reasoning"));
+						"the model spent its whole " + settings.llmMaxTokens
+								+ " token budget thinking and never spoke. Raise it with /tm set "
+								+ "tokens, or pick a model without reasoning"));
 				return;
 			}
 			checks.add(new Check(Result.PASS, "Reply",

@@ -3,6 +3,7 @@ package com.glimpse.talkingmobs.llm;
 import com.glimpse.talkingmobs.config.Settings;
 import com.glimpse.talkingmobs.net.Http;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -50,9 +51,20 @@ public class LlmClient {
 		JsonObject last = messages.isEmpty()
 				? null
 				: messages.get(messages.size() - 1).getAsJsonObject();
-		if (last != null && "user".equals(last.get("role").getAsString())
-				&& last.get("content").isJsonPrimitive()) {
-			last.addProperty("content", last.get("content").getAsString() + "\n" + content);
+		if (last == null || !"user".equals(last.get("role").getAsString())) {
+			messages.add(textMessage("user", content));
+			return;
+		}
+		JsonElement carried = last.get("content");
+		if (carried.isJsonPrimitive()) {
+			last.addProperty("content", carried.getAsString() + "\n" + content);
+			return;
+		}
+		if (carried.isJsonArray()) {
+			JsonObject part = new JsonObject();
+			part.addProperty("type", "text");
+			part.addProperty("text", content);
+			carried.getAsJsonArray().add(part);
 			return;
 		}
 		messages.add(textMessage("user", content));
@@ -119,11 +131,10 @@ public class LlmClient {
 		return new Completion(text, usage[0], usage[1]);
 	}
 
-	public static Completion complete(Settings settings, String userMessage, int maxTokens) {
+	public static Completion complete(Settings settings, String userMessage) {
 		JsonArray messages = new JsonArray();
 		messages.add(textMessage("user", userMessage));
 		JsonObject payload = basePayload(settings, messages);
-		payload.addProperty("max_tokens", maxTokens);
 
 		HttpResponse<String> response = post(settings, payload,
 				HttpResponse.BodyHandlers.ofString(), Duration.ofSeconds(30), "application/json");
@@ -133,8 +144,9 @@ public class LlmClient {
 		}
 		try {
 			JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
-			String text = json.getAsJsonArray("choices").get(0).getAsJsonObject()
-					.getAsJsonObject("message").get("content").getAsString();
+			JsonElement content = json.getAsJsonArray("choices").get(0).getAsJsonObject()
+					.getAsJsonObject("message").get("content");
+			String text = content == null || content.isJsonNull() ? "" : content.getAsString();
 			long[] usage = {0, 0};
 			readUsage(response.body(), usage);
 			return new Completion(speakable(text), usage[0], usage[1]);

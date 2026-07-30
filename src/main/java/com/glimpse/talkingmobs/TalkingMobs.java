@@ -59,6 +59,7 @@ public class TalkingMobs implements ClientModInitializer {
 	private static final double AMBIENT_RANGE = 5.0;
 	private static final int MAIN_THREAD_TIMEOUT_SECONDS = 2;
 	private static final int CAPTURE_TIMEOUT_SECONDS = 3;
+	private static final long STUCK_MILLIS = 180_000;
 
 	public static Settings config;
 	public static MemoryStore memory;
@@ -72,7 +73,9 @@ public class TalkingMobs implements ClientModInitializer {
 
 	private static final MicRecorder RECORDER = new MicRecorder();
 	private static volatile boolean busy;
+	private static volatile long busySince;
 	private static boolean keyHeld;
+	private static boolean recording;
 	private static int ticks;
 	private static long lastAmbient;
 	private static final Map<UUID, Long> AMBIENT_SEEN = new HashMap<>();
@@ -139,6 +142,11 @@ public class TalkingMobs implements ClientModInitializer {
 		return thread;
 	});
 
+	private static void claim() {
+		busy = true;
+		busySince = System.currentTimeMillis();
+	}
+
 	public static void off(Runnable work) {
 		WORKER.submit(work);
 	}
@@ -188,6 +196,12 @@ public class TalkingMobs implements ClientModInitializer {
 			return;
 		}
 		ticks++;
+		if (busy && !recording && System.currentTimeMillis() - busySince > STUCK_MILLIS) {
+			LOG.warn("Talking Mobs gave up waiting on a reply after {} ms",
+					System.currentTimeMillis() - busySince);
+			busy = false;
+			Bubble.clear();
+		}
 		if (ticks % 10 == 0) {
 			MobActions.tick(client);
 		}
@@ -228,11 +242,13 @@ public class TalkingMobs implements ClientModInitializer {
 		try {
 			RECORDER.start();
 			target = looking;
-			busy = true;
+			recording = true;
+			claim();
 			if (config.showsBubble()) {
 				Bubble.listening(looking);
 			}
 		} catch (Exception err) {
+			recording = false;
 			busy = false;
 			target = null;
 			tell(client, Component.literal("No microphone available: " + err.getMessage())
@@ -241,6 +257,10 @@ public class TalkingMobs implements ClientModInitializer {
 	}
 
 	private static void endTalking(Minecraft client) {
+		if (!recording) {
+			return;
+		}
+		recording = false;
 		Entity speaking = target;
 		target = null;
 		Path wav;
@@ -303,7 +323,7 @@ public class TalkingMobs implements ClientModInitializer {
 
 	public static boolean sayTo(String words) {
 		Minecraft client = Minecraft.getInstance();
-		if (words.isBlank() || client.player == null || busy) {
+		if (words.isBlank() || client.player == null || busy || keyHeld) {
 			return false;
 		}
 		reloadConfigIfChanged();
@@ -316,7 +336,7 @@ public class TalkingMobs implements ClientModInitializer {
 			Bubble.listening(speaking);
 			Bubble.thinking();
 		}
-		busy = true;
+		claim();
 		off(() -> respond(client, opening, words, false));
 		return true;
 	}
@@ -464,7 +484,7 @@ public class TalkingMobs implements ClientModInitializer {
 	}
 
 	private static void ambientTick(Minecraft client) {
-		if (busy || client.player == null || client.level == null) {
+		if (busy || keyHeld || client.player == null || client.level == null) {
 			return;
 		}
 		long now = System.currentTimeMillis();
@@ -498,7 +518,7 @@ public class TalkingMobs implements ClientModInitializer {
 		AMBIENT_SEEN.put(best.getUUID(), now);
 
 		Opening opening = prepare(client, best);
-		busy = true;
+		claim();
 		if (config.showsBubble()) {
 			Bubble.listening(best);
 			Bubble.thinking();
