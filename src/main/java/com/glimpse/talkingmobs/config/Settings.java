@@ -9,6 +9,7 @@ import java.util.Map;
 
 public class Settings {
 	private static final String GLIMPSE = "glimpse";
+	private static final String GLIMPSE_API = "glimpse-api";
 	private static final String GLIMPSE_ENDPOINT = "http://127.0.0.1:11435";
 	private static final String LM_STUDIO = "lmstudio";
 	private static final String LM_STUDIO_ENDPOINT = "http://127.0.0.1:1234";
@@ -16,7 +17,7 @@ public class Settings {
 	private static final String BUBBLE = "bubble";
 
 	public String speechProvider = GLIMPSE;
-	public String speechEndpoint = GLIMPSE_ENDPOINT;
+	public String speechEndpoint = "";
 	public String speechModel = "";
 	public String speechApiKey = "";
 	public String speechLanguage = "";
@@ -59,8 +60,12 @@ public class Settings {
 
 	public double bubbleRange = 24.0;
 
-	public boolean isGlimpse() {
+	public boolean usesGlimpseCli() {
 		return GLIMPSE.equalsIgnoreCase(speechProvider);
+	}
+
+	public boolean isGlimpse() {
+		return usesGlimpseCli() || GLIMPSE_API.equalsIgnoreCase(speechProvider);
 	}
 
 	public String speechKey() {
@@ -124,7 +129,7 @@ public class Settings {
 	public static Settings load(Path file) {
 		Settings settings = JsonStore.load(file, Settings.class, Settings::new);
 		settings.speechProvider = or(settings.speechProvider, GLIMPSE);
-		settings.speechEndpoint = or(settings.speechEndpoint, GLIMPSE_ENDPOINT);
+		settings.speechEndpoint = or(settings.speechEndpoint, "");
 		settings.speechModel = or(settings.speechModel, "");
 		settings.speechApiKey = or(settings.speechApiKey, "");
 		settings.speechLanguage = or(settings.speechLanguage, "");

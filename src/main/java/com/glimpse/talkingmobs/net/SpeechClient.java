@@ -21,10 +21,13 @@ public class SpeechClient {
 	}
 
 	public static String transcribe(Settings settings, Path wav) {
+		if (settings.usesGlimpseCli()) {
+			return GlimpseCli.transcribe(wav, settings.speechModel, settings.speechLanguage);
+		}
 		return extractText(post(settings, wav).body());
 	}
 
-	static HttpResponse<String> post(Settings settings, Path wav) {
+	private static HttpResponse<String> post(Settings settings, Path wav) {
 		String key = settings.speechKey();
 		String boundary = "talkingmobs" + System.nanoTime();
 
@@ -50,8 +53,10 @@ public class SpeechClient {
 				Thread.currentThread().interrupt();
 			}
 			throw new SpeechException(settings.isGlimpse()
-					? "Can't reach Glimpse: " + Http.unreachable(settings.speechEndpoint, err)
-							+ ". Start it with: glimpse api start"
+					? "Can't reach the Glimpse API: "
+							+ Http.unreachable(settings.speechEndpoint, err)
+							+ ". Start it with \"glimpse api start\", or switch listening to "
+							+ "Glimpse in /tm, which needs no server."
 					: "Can't hear you: " + Http.unreachable(settings.speechEndpoint, err));
 		}
 

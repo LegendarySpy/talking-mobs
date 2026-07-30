@@ -55,8 +55,10 @@ public final class Diagnostics {
 	}
 
 	private static void speech(Settings settings, List<Check> checks) {
-		String where = Providers.label(settings.speechProvider) + " at "
-				+ Http.base(settings.speechEndpoint);
+		String where = settings.usesGlimpseCli()
+				? "Glimpse on this machine"
+				: Providers.label(settings.speechProvider) + " at "
+						+ Http.base(settings.speechEndpoint);
 
 		if (settings.speechModel.isBlank() && !settings.isGlimpse()) {
 			checks.add(new Check(Result.WARN, "Speech",
@@ -67,7 +69,7 @@ public final class Diagnostics {
 		try {
 			wav = MicRecorder.silence(0.4);
 			long started = System.currentTimeMillis();
-			SpeechClient.post(settings, wav);
+			SpeechClient.transcribe(settings, wav);
 			long took = System.currentTimeMillis() - started;
 			checks.add(new Check(Result.PASS, "Speech", where + " answered in " + took + " ms"));
 		} catch (SpeechClient.SpeechException err) {

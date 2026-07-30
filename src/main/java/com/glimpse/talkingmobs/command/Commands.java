@@ -409,10 +409,12 @@ public class Commands {
 		Minecraft client = Minecraft.getInstance();
 
 		feedback(context, "Talking Mobs");
-		feedback(context, "  Listening: " + Providers.label(settings.speechProvider)
-				+ (settings.isGlimpse() ? " (on-device)" : " (sent to a server)") + " at "
-				+ Http.base(settings.speechEndpoint) + (settings.speechModel.isBlank()
-						? " (server default)" : " using " + settings.speechModel));
+		feedback(context, "  Listening: " + (settings.usesGlimpseCli()
+				? "Glimpse on this machine, no server needed"
+				: Providers.label(settings.speechProvider)
+						+ (settings.isGlimpse() ? " (on-device)" : " (sent to a server)")
+						+ " at " + Http.base(settings.speechEndpoint))
+				+ (settings.speechModel.isBlank() ? "" : ", using " + settings.speechModel));
 		feedback(context, "    key: " + settings.speechKeySource());
 		feedback(context, "  Replies: " + Providers.label(settings.llmProvider) + " at "
 				+ Http.base(settings.llmEndpoint) + (settings.llmModel.isBlank()

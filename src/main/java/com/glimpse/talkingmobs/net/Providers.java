@@ -13,7 +13,9 @@ public final class Providers {
 	}
 
 	private static final List<Provider> ALL = List.of(
-			new Provider("glimpse", "Glimpse", "http://127.0.0.1:11435",
+			new Provider("glimpse", "Glimpse", "",
+					null, false, true, ""),
+			new Provider("glimpse-api", "Glimpse API", "http://127.0.0.1:11435",
 					null, false, true, ""),
 			new Provider("lmstudio", "LM Studio", "http://127.0.0.1:1234",
 					null, true, false, ""),

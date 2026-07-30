@@ -13,11 +13,34 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class LlmClient {
+	private static final String[] OPTIONAL = {"reasoning_effort", "stream_options", "temperature"};
+	private static final Set<String> UNSUPPORTED = ConcurrentHashMap.newKeySet();
+
+	private static boolean supports(String endpoint, String param) {
+		return !UNSUPPORTED.contains(Http.base(endpoint) + " " + param);
+	}
+
+	private static void refuses(String endpoint, String param) {
+		UNSUPPORTED.add(Http.base(endpoint) + " " + param);
+	}
+
+	private static String offending(String body) {
+		String lower = body == null ? "" : body.toLowerCase();
+		for (String param : OPTIONAL) {
+			if (lower.contains(param)) {
+				return param;
+			}
+		}
+		return null;
+	}
+
 	public record Completion(String text, long promptTokens, long completionTokens) {
 	}
 
@@ -78,15 +101,29 @@ public class LlmClient {
 
 	public static Completion replyStreaming(Settings settings, JsonArray conversation,
 			Consumer<String> onPartial) {
-		JsonObject payload = basePayload(settings, conversation);
-		payload.addProperty("stream", true);
+		HttpResponse<Stream<String>> response = null;
+		for (int attempt = 0; attempt < OPTIONAL.length + 1; attempt++) {
+			JsonObject payload = basePayload(settings, conversation);
+			payload.addProperty("stream", true);
+			if (supports(settings.llmEndpoint, "stream_options")) {
+				JsonObject streamOptions = new JsonObject();
+				streamOptions.addProperty("include_usage", true);
+				payload.add("stream_options", streamOptions);
+			}
 
-		JsonObject streamOptions = new JsonObject();
-		streamOptions.addProperty("include_usage", true);
-		payload.add("stream_options", streamOptions);
-
-		HttpResponse<Stream<String>> response = post(settings, payload,
-				HttpResponse.BodyHandlers.ofLines(), Duration.ofSeconds(120), "text/event-stream");
+			response = post(settings, payload, HttpResponse.BodyHandlers.ofLines(),
+					Duration.ofSeconds(120), "text/event-stream");
+			if (response.statusCode() != 400) {
+				break;
+			}
+			String body = response.body().limit(10).collect(Collectors.joining(" "));
+			String param = offending(body);
+			if (param == null || !supports(settings.llmEndpoint, param)) {
+				throw new LlmException("The model endpoint: "
+						+ Http.rejected(400, body, !settings.llmKey().isEmpty()));
+			}
+			refuses(settings.llmEndpoint, param);
+		}
 
 		if (response.statusCode() >= 400) {
 			String body = response.body().limit(5).collect(Collectors.joining(" "));
@@ -212,10 +249,13 @@ public class LlmClient {
 		}
 		payload.add("messages", messages);
 		payload.addProperty("max_tokens", settings.llmMaxTokens);
-		if (settings.llmReasoningEffort != null && !settings.llmReasoningEffort.isBlank()) {
+		if (!settings.llmReasoningEffort.isBlank()
+				&& supports(settings.llmEndpoint, "reasoning_effort")) {
 			payload.addProperty("reasoning_effort", settings.llmReasoningEffort);
 		}
-		payload.addProperty("temperature", settings.llmTemperature);
+		if (supports(settings.llmEndpoint, "temperature")) {
+			payload.addProperty("temperature", settings.llmTemperature);
+		}
 		return payload;
 	}
 

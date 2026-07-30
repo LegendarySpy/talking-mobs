@@ -20,7 +20,7 @@ This is a tech demo. It exists to show what a dictation engine is good for once 
 
 - Minecraft 26.2 with Fabric Loader 0.19.3+ and Fabric API
 - Java 25
-- [Glimpse](https://tryglimpse.cc) for speech, with its local API running: `glimpse api start`. This is what does the listening, on-device.
+- [Glimpse](https://tryglimpse.cc) with at least one on-device speech model installed. This is what does the listening, and nothing has to be running: the mod shells out to the `glimpse` CLI.
 - Somewhere to get replies from: LM Studio, Ollama, llama.cpp, or a hosted provider
 
 macOS and Windows.
@@ -53,13 +53,25 @@ If you prefer chat, one command does the same job:
 
 That points **replies** at Groq, takes the key from `GROQ_API_KEY` if it is set, and immediately runs a real round trip to prove it works.
 
-Listening stays with Glimpse, which is the point: your voice is transcribed on your own machine and the audio never leaves it. If you really want transcription to happen on someone else's server, `/tm speech endpoint <url>` will do it, but nothing steers you there.
+Listening stays with Glimpse, which is the point: your voice is transcribed on your own machine and the audio never leaves it.
+
+There are two ways to reach it, and the default needs no setup at all:
+
+| Listening | |
+| --- | --- |
+| **Glimpse** | shells out to the `glimpse` CLI. No server, no API to enable, no key. Around 180 ms for a short sentence. |
+| **Glimpse API** | posts to the local API on `127.0.0.1:11435`, for when you already have it running (`glimpse api start`). |
+| **Custom** | any OpenAI-compatible `/audio/transcriptions` endpoint, if you really want your voice leaving the machine. |
+
+The CLI path always names an on-device model explicitly, so it will not quietly fall through to a remote one just because that happens to be active in the app.
 
 Providers for replies: `lmstudio`, `ollama`, `llamacpp`, `groq`, `openai`, `openrouter`, `cerebras`, `together`, `mistral`, `custom`. Keys come from that provider's usual environment variable (`GROQ_API_KEY`, `OPENAI_API_KEY`, and so on), so a key need never be written to disk. Keys are never printed back to you, not even partially.
 
 ### When it does not work
 
 Press **Test** on the settings screen, or run `/tm test`.
+
+Parameters a provider rejects are dropped and the request retried, so a model that does not accept `reasoning_effort` (Mistral, for one) stops being a hard failure and the mod remembers not to send it again.
 
 Every check names the actual cause rather than a status code. `nothing is listening at http://127.0.0.1:1234` is a different problem from `the API key was rejected`, and neither is `no such endpoint here; check the URL, and the model name`. The speech check transcribes a fraction of a second of silence, which exercises the real path instead of only asking whether the door opens.
 

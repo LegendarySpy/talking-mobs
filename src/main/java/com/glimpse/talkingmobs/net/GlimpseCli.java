@@ -76,6 +76,63 @@ public class GlimpseCli {
 		return found;
 	}
 
+	public static String transcribe(Path wav, String model, String language) {
+		String cli = path();
+		if (cli == null) {
+			throw new SpeechClient.SpeechException(
+					"Glimpse is not installed. Get it from tryglimpse.cc, "
+							+ "or point listening somewhere else in /tm.");
+		}
+		String local = localModel(model);
+		if (local == null) {
+			throw new SpeechClient.SpeechException(
+					"Glimpse has no on-device speech model installed. Add one in Glimpse, "
+							+ "then pick it in /tm.");
+		}
+		List<String> command = new ArrayList<>(List.of(cli, "transcribe",
+				wav.toAbsolutePath().toString(), "--stdout", "--no-cleanup", "--json",
+				"--model=" + local));
+		if (language != null && !language.isBlank()) {
+			command.add("--language=" + language);
+		}
+		String out = run(command, TRANSCRIBE_SECONDS);
+		if (out == null) {
+			throw new SpeechClient.SpeechException(
+					"Glimpse could not transcribe that. Check a local speech model is installed.");
+		}
+		return spoken(out);
+	}
+
+	private static String localModel(String wanted) {
+		List<String> installed = cachedModels.isEmpty() ? models() : cachedModels;
+		if (wanted != null && !wanted.isBlank() && installed.contains(wanted)) {
+			return wanted;
+		}
+		return installed.isEmpty() ? null : installed.get(0);
+	}
+
+	private static String spoken(String out) {
+		try {
+			JsonObject json = JsonParser.parseString(out).getAsJsonObject();
+			JsonArray files = json.getAsJsonArray("files");
+			if (files != null && !files.isEmpty()) {
+				JsonObject first = files.get(0).getAsJsonObject();
+				if (first.has("text") && !first.get("text").isJsonNull()) {
+					return first.get("text").getAsString().trim();
+				}
+			}
+			if (json.has("error")) {
+				throw new SpeechClient.SpeechException("Glimpse said: "
+						+ Http.brief(json.get("error").toString()));
+			}
+		} catch (SpeechClient.SpeechException err) {
+			throw err;
+		} catch (RuntimeException err) {
+			return out.trim();
+		}
+		return "";
+	}
+
 	private static List<String> read() {
 		List<String> keys = new ArrayList<>();
 		String cli = path();
@@ -107,14 +164,21 @@ public class GlimpseCli {
 		return models.isEmpty() ? null : models.get(0);
 	}
 
+	private static final int PROBE_SECONDS = 5;
+	private static final int TRANSCRIBE_SECONDS = 60;
+
 	private static String run(List<String> command) {
+		return run(command, PROBE_SECONDS);
+	}
+
+	private static String run(List<String> command, int seconds) {
 		Process process = null;
 		try {
 			process = new ProcessBuilder(command).redirectErrorStream(false).start();
 			Process reading = process;
 			CompletableFuture<byte[]> output =
 					CompletableFuture.supplyAsync(() -> drain(reading.getInputStream()));
-			if (!process.waitFor(5, TimeUnit.SECONDS)) {
+			if (!process.waitFor(seconds, TimeUnit.SECONDS)) {
 				return null;
 			}
 			byte[] out = output.get(1, TimeUnit.SECONDS);

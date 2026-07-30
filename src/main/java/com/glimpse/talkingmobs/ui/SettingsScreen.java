@@ -71,12 +71,19 @@ public class SettingsScreen extends Screen {
 				.create(fieldX, y, FIELD_WIDTH, 20, Component.literal("Listening"),
 						(button, id) -> chooseSpeech(id)));
 		y += ROW;
-		speechEndpoint = field("Endpoint", fieldX, y, settings.speechEndpoint,
-				"http://127.0.0.1:11435");
-		y += ROW;
-		speechKey = secret("API key", fieldX, y, settings.speechKeySource());
-		forgetKey(fieldX, y, true);
-		y += ROW;
+		if (settings.usesGlimpseCli()) {
+			speechEndpoint = null;
+			speechKey = null;
+			labels.add(new Label("", "no server, no key: it runs through the Glimpse app", y, false));
+			y += 12;
+		} else {
+			speechEndpoint = field("Endpoint", fieldX, y, settings.speechEndpoint,
+					"http://127.0.0.1:11435");
+			y += ROW;
+			speechKey = secret("API key", fieldX, y, settings.speechKeySource());
+			forgetKey(fieldX, y, true);
+			y += ROW;
+		}
 		speechModel = field("Model", fieldX, y, settings.speechModel, "server default");
 		stepper(fieldX, y, true);
 		y += ROW + 8;
@@ -162,15 +169,11 @@ public class SettingsScreen extends Screen {
 		Providers.Provider provider = Providers.byId(id);
 		Settings settings = settings();
 		settings.speechProvider = id;
-		if (provider != null && !provider.endpoint().isBlank()) {
-			settings.speechEndpoint = provider.endpoint();
-			speechEndpoint.setValue(provider.endpoint());
-			if (!provider.speechModel().isBlank()) {
-				speechModel.setValue(provider.speechModel());
-			}
+		settings.speechEndpoint = provider == null ? "" : provider.endpoint();
+		if (provider != null && !provider.speechModel().isBlank()) {
+			settings.speechModel = provider.speechModel();
 		}
-		speechKey.setValue("");
-		speechKey.setHint(Component.literal(settings.speechKeySource()));
+		rebuildWidgets();
 		warmModels();
 	}
 
@@ -267,12 +270,14 @@ public class SettingsScreen extends Screen {
 
 	private void apply() {
 		Settings settings = settings();
-		settings.speechEndpoint = speechEndpoint.getValue().trim();
+		if (speechEndpoint != null) {
+			settings.speechEndpoint = speechEndpoint.getValue().trim();
+		}
 		settings.speechModel = speechModel.getValue().trim();
 		settings.llmEndpoint = llmEndpoint.getValue().trim();
 		settings.llmModel = llmModel.getValue().trim();
 
-		String typedSpeech = speechKey.getValue().trim();
+		String typedSpeech = speechKey == null ? "" : speechKey.getValue().trim();
 		if (!typedSpeech.isEmpty()) {
 			settings.saveKey(settings.speechProvider, typedSpeech);
 			speechKey.setValue("");
