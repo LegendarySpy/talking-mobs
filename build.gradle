@@ -34,7 +34,6 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 java {
-	// Provisioned by the foojay resolver in settings.gradle when absent locally.
 	toolchain {
 		languageVersion = JavaLanguageVersion.of(25)
 	}
