@@ -27,7 +27,14 @@ public class SettingsScreen extends Screen {
 	private static final int PANEL_WIDTH = LABEL_WIDTH + FIELD_WIDTH + 4 + STEP_WIDTH;
 	private static final int LINE = 10;
 
-	private record Label(String text, String note, int y, boolean heading) {
+	private static final int NOTE_ROW = 16;
+	private static final int SECTION_GAP = 14;
+	private static final int HEADING = 0xFFFFFFFF;
+	private static final int FIELD = 0xFFA0A0A0;
+	private static final int NOTE = 0xFF808080;
+
+	// dy: 6 centres text against a 20px widget, 4 sits a note on its own short row.
+	private record Label(String text, int x, int y, int dy, int colour) {
 	}
 
 	private EditBox speechEndpoint;
@@ -61,8 +68,7 @@ public class SettingsScreen extends Screen {
 		int fieldX = panelLeft + LABEL_WIDTH;
 		int y = 28;
 
-		labels.add(new Label("Listening", settings.isGlimpse()
-				? "on this machine" : "sent to a server", y, true));
+		labels.add(new Label("Listening", panelLeft, y, 6, HEADING));
 		addRenderableWidget(CycleButton
 				.builder((String id) -> Component.literal(Providers.label(id)),
 						offered(Providers.speechIds(), settings.speechProvider))
@@ -74,21 +80,27 @@ public class SettingsScreen extends Screen {
 		if (settings.usesGlimpseCli()) {
 			speechEndpoint = null;
 			speechKey = null;
-			labels.add(new Label("", "no server, no key: it runs through the Glimpse app", y, false));
-			y += 12;
+			labels.add(new Label("Uses local Glimpse app", fieldX, y, 4, NOTE));
+			y += NOTE_ROW;
 		} else {
 			speechEndpoint = field("Endpoint", fieldX, y, settings.speechEndpoint,
 					"http://127.0.0.1:11435");
 			y += ROW;
-			speechKey = secret("API key", fieldX, y, settings.speechKeySource());
-			forgetKey(fieldX, y, true);
-			y += ROW;
+			if (Providers.wantsKey(settings.speechProvider)) {
+				speechKey = secret("API key", fieldX, y, settings.speechKeySource());
+				forgetKey(fieldX, y, true);
+				y += ROW;
+			} else {
+				speechKey = null;
+				labels.add(new Label("No key needed", fieldX, y, 4, NOTE));
+				y += NOTE_ROW;
+			}
 		}
 		speechModel = field("Model", fieldX, y, settings.speechModel, "server default");
 		stepper(fieldX, y, true);
-		y += ROW + 8;
+		y += ROW + SECTION_GAP;
 
-		labels.add(new Label("Replies", "", y, true));
+		labels.add(new Label("Replies", panelLeft, y, 6, HEADING));
 		addRenderableWidget(CycleButton
 				.builder((String id) -> Component.literal(Providers.label(id)),
 						offered(Providers.chatIds(), settings.llmProvider))
@@ -99,9 +111,15 @@ public class SettingsScreen extends Screen {
 		y += ROW;
 		llmEndpoint = field("Endpoint", fieldX, y, settings.llmEndpoint, "http://127.0.0.1:1234");
 		y += ROW;
-		llmKey = secret("API key", fieldX, y, settings.llmKeySource());
-		forgetKey(fieldX, y, false);
-		y += ROW;
+		if (Providers.wantsKey(settings.llmProvider)) {
+			llmKey = secret("API key", fieldX, y, settings.llmKeySource());
+			forgetKey(fieldX, y, false);
+			y += ROW;
+		} else {
+			llmKey = null;
+			labels.add(new Label("No key needed", fieldX, y, 4, NOTE));
+			y += NOTE_ROW;
+		}
 		llmModel = field("Model", fieldX, y, settings.llmModel, "server default");
 		stepper(fieldX, y, false);
 		y += ROW;
@@ -147,7 +165,7 @@ public class SettingsScreen extends Screen {
 	}
 
 	private EditBox field(String label, int x, int y, String value, String hint) {
-		labels.add(new Label(label, "", y, false));
+		labels.add(new Label(label, panelLeft, y, 6, FIELD));
 		EditBox box = new EditBox(font, x, y, FIELD_WIDTH, 20, Component.literal(label));
 		box.setMaxLength(512);
 		box.setValue(value == null ? "" : value);
@@ -156,7 +174,7 @@ public class SettingsScreen extends Screen {
 	}
 
 	private EditBox secret(String label, int x, int y, String source) {
-		labels.add(new Label(label, "", y, false));
+		labels.add(new Label(label, panelLeft, y, 6, FIELD));
 		EditBox box = new EditBox(font, x, y, FIELD_WIDTH, 20, Component.literal(label));
 		box.setMaxLength(512);
 		box.setHint(Component.literal(source));
@@ -166,27 +184,26 @@ public class SettingsScreen extends Screen {
 	}
 
 	private void chooseSpeech(String id) {
+		apply();
 		Providers.Provider provider = Providers.byId(id);
 		Settings settings = settings();
 		settings.speechProvider = id;
-		settings.speechEndpoint = provider == null ? "" : provider.endpoint();
-		if (provider != null && !provider.speechModel().isBlank()) {
-			settings.speechModel = provider.speechModel();
+		if (provider != null && !provider.endpoint().isBlank()) {
+			settings.speechEndpoint = provider.endpoint();
 		}
 		rebuildWidgets();
 		warmModels();
 	}
 
 	private void chooseLlm(String id) {
+		apply();
 		Providers.Provider provider = Providers.byId(id);
 		Settings settings = settings();
 		settings.llmProvider = id;
 		if (provider != null && !provider.endpoint().isBlank()) {
 			settings.llmEndpoint = provider.endpoint();
-			llmEndpoint.setValue(provider.endpoint());
 		}
-		llmKey.setValue("");
-		llmKey.setHint(Component.literal(settings.llmKeySource()));
+		rebuildWidgets();
 		warmModels();
 	}
 
@@ -210,8 +227,7 @@ public class SettingsScreen extends Screen {
 				: ModelCatalog.suggestions(settings.llmEndpoint, settings.llmKey(), false);
 		if (available.isEmpty()) {
 			warmModels();
-			say(Component.literal("No models listed yet. Press Test to find out why.")
-					.withStyle(ChatFormatting.YELLOW));
+			say(Component.literal("nothing listed. hit Test").withStyle(ChatFormatting.YELLOW));
 			return;
 		}
 		EditBox box = speech ? speechModel : llmModel;
@@ -233,7 +249,7 @@ public class SettingsScreen extends Screen {
 		apply();
 		testing = true;
 		testButton.setMessage(Component.literal("Testing..."));
-		say(Component.literal("Checking it over...").withStyle(ChatFormatting.GRAY));
+		say(Component.literal("testing...").withStyle(ChatFormatting.GRAY));
 		Settings settings = settings();
 		TalkingMobs.chore(() -> {
 			List<Component> lines = new ArrayList<>();
@@ -283,7 +299,7 @@ public class SettingsScreen extends Screen {
 			speechKey.setValue("");
 			speechKey.setHint(Component.literal(settings.speechKeySource()));
 		}
-		String typedLlm = llmKey.getValue().trim();
+		String typedLlm = llmKey == null ? "" : llmKey.getValue().trim();
 		if (!typedLlm.isEmpty()) {
 			settings.saveKey(settings.llmProvider, typedLlm);
 			llmKey.setValue("");
@@ -316,11 +332,7 @@ public class SettingsScreen extends Screen {
 		graphics.text(font, heading, width / 2 - font.width(heading) / 2, 12, 0xFFFFFFFF);
 
 		for (Label label : labels) {
-			graphics.text(font, label.text(), panelLeft, label.y() + 6,
-					label.heading() ? 0xFFFFFFFF : 0xFFA0A0A0);
-			if (!label.note().isEmpty()) {
-				graphics.text(font, label.note(), panelLeft, label.y() + 16, 0xFF808080);
-			}
+			graphics.text(font, label.text(), label.x(), label.y() + label.dy(), label.colour());
 		}
 
 		int line = reportTop;

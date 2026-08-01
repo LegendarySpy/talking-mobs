@@ -112,25 +112,18 @@ public final class ModelCatalog {
 				|| lower.contains("voxtral") || lower.contains("speech");
 	}
 
-	public static List<String> speechModels(String endpoint, String apiKey) {
-		List<String> speech = new ArrayList<>();
-		for (String id : refresh(endpoint, apiKey)) {
-			if (isSpeechModel(id)) {
-				speech.add(id);
-			}
-		}
-		return speech;
-	}
-
-	public static List<String> chatModels(String endpoint, String apiKey) {
-		List<String> chat = new ArrayList<>();
+	public static List<String> models(String endpoint, String apiKey, boolean speech) {
+		List<String> wanted = new ArrayList<>();
 		for (String id : refresh(endpoint, apiKey)) {
 			String lower = id.toLowerCase();
-			if (!isSpeechModel(id) && !lower.contains("tts") && !lower.contains("embed")
-					&& !lower.contains("guard") && !lower.contains("rerank")) {
-				chat.add(id);
+			boolean usable = speech
+					? isSpeechModel(id)
+					: !isSpeechModel(id) && !lower.contains("tts") && !lower.contains("embed")
+							&& !lower.contains("guard") && !lower.contains("rerank");
+			if (usable) {
+				wanted.add(id);
 			}
 		}
-		return chat;
+		return wanted;
 	}
 }

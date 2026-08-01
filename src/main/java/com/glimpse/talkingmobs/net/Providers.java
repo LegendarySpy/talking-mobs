@@ -5,8 +5,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class Providers {
+	// keyless: no key, ever. The Glimpse API takes one if it was started with
+	// --api-key, so it gets the same fields as anything else.
 	public record Provider(String id, String label, String endpoint, String keyEnv,
-			boolean chat, boolean speech, String speechModel) {
+			boolean chat, boolean speech, boolean keyless) {
 		public boolean needsKey() {
 			return keyEnv != null;
 		}
@@ -14,29 +16,29 @@ public final class Providers {
 
 	private static final List<Provider> ALL = List.of(
 			new Provider("glimpse", "Glimpse", "",
-					null, false, true, ""),
+					null, false, true, true),
 			new Provider("glimpse-api", "Glimpse API", "http://127.0.0.1:11435",
-					null, false, true, ""),
+					null, false, true, false),
 			new Provider("lmstudio", "LM Studio", "http://127.0.0.1:1234",
-					null, true, false, ""),
+					null, true, false, true),
 			new Provider("ollama", "Ollama", "http://127.0.0.1:11434",
-					null, true, false, ""),
+					null, true, false, true),
 			new Provider("llamacpp", "llama.cpp", "http://127.0.0.1:8080",
-					null, true, false, ""),
+					null, true, false, true),
 			new Provider("groq", "Groq", "https://api.groq.com/openai/v1",
-					"GROQ_API_KEY", true, false, ""),
+					"GROQ_API_KEY", true, false, false),
 			new Provider("openai", "OpenAI", "https://api.openai.com/v1",
-					"OPENAI_API_KEY", true, false, ""),
+					"OPENAI_API_KEY", true, false, false),
 			new Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1",
-					"OPENROUTER_API_KEY", true, false, ""),
+					"OPENROUTER_API_KEY", true, false, false),
 			new Provider("cerebras", "Cerebras", "https://api.cerebras.ai/v1",
-					"CEREBRAS_API_KEY", true, false, ""),
+					"CEREBRAS_API_KEY", true, false, false),
 			new Provider("together", "Together", "https://api.together.xyz/v1",
-					"TOGETHER_API_KEY", true, false, ""),
+					"TOGETHER_API_KEY", true, false, false),
 			new Provider("mistral", "Mistral", "https://api.mistral.ai/v1",
-					"MISTRAL_API_KEY", true, false, ""),
+					"MISTRAL_API_KEY", true, false, false),
 
-			new Provider("custom", "Custom", "", null, true, true, ""));
+			new Provider("custom", "Custom", "", null, true, true, false));
 
 	private Providers() {
 	}
@@ -53,6 +55,11 @@ public final class Providers {
 	public static String label(String id) {
 		Provider provider = byId(id);
 		return provider == null ? id : provider.label();
+	}
+
+	public static boolean wantsKey(String id) {
+		Provider provider = byId(id);
+		return provider == null || !provider.keyless();
 	}
 
 	public static List<String> chatIds() {

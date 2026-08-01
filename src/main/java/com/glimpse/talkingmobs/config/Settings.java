@@ -110,8 +110,11 @@ public class Settings {
 			return "saved for " + Providers.label(provider);
 		}
 		Providers.Provider known = Providers.byId(provider);
-		if (known == null || known.keyEnv() == null) {
+		if (known != null && known.keyless()) {
 			return "none needed";
+		}
+		if (known == null || known.keyEnv() == null) {
+			return "none saved";
 		}
 		return Providers.keyFromEnvironment(provider).isEmpty()
 				? "none, set " + known.keyEnv()

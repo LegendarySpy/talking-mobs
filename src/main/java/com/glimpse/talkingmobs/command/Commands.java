@@ -84,8 +84,7 @@ public class Commands {
 									String name = StringArgumentType.getString(context, "name");
 									boolean on = BoolArgumentType.getBool(context, "enabled");
 									if (!setFeature(name, on)) {
-										return error(context, "Unknown feature. One of: "
-												+ String.join(", ", FEATURES));
+										return error(context, "no such feature: " + name);
 									}
 									return saved(context, name, on ? "on" : "off");
 								}))));
@@ -98,7 +97,7 @@ public class Commands {
 					TalkingMobs.memory.forgetAll();
 					TalkingMobs.gossip.clear();
 					TalkingMobs.places.clear();
-					return feedback(context, "Everyone has forgotten you, and the talk has died down.");
+					return feedback(context, "everyone forgot you.");
 				})));
 
 		LiteralCommandNode<FabricClientCommandSource> node = dispatcher.register(root);
@@ -132,9 +131,6 @@ public class Commands {
 			if (!provider.endpoint().isBlank()) {
 				settings.speechEndpoint = provider.endpoint();
 			}
-			if (!provider.speechModel().isBlank()) {
-				settings.speechModel = provider.speechModel();
-			}
 			serving.add("listening");
 		}
 		TalkingMobs.saveConfig();
@@ -164,9 +160,7 @@ public class Commands {
 			List<Component> lines = new ArrayList<>();
 			List<String> models = speech && settings.isGlimpse()
 					? GlimpseCli.models()
-					: speech
-							? ModelCatalog.speechModels(endpoint, key)
-							: ModelCatalog.chatModels(endpoint, key);
+					: ModelCatalog.models(endpoint, key, speech);
 			if (models.isEmpty()) {
 				lines.add(Component.literal("Nothing listed at " + Http.base(endpoint)
 						+ ". Run /" + ALIAS + " test to find out why.")
@@ -337,7 +331,7 @@ public class Commands {
 								.executes(context -> {
 									String value = StringArgumentType.getString(context, "effort");
 									if (!EFFORTS.contains(value)) {
-										return error(context, "One of: " + String.join(", ", EFFORTS));
+										return error(context, "try: " + String.join("/", EFFORTS));
 									}
 									settings().llmReasoningEffort =
 											value.equals("default") ? "" : value;
@@ -433,8 +427,6 @@ public class Commands {
 				+ TalkingMobs.gossip.size() + " rumours going around");
 		feedback(context, "  Places: " + (TalkingMobs.places.names().isEmpty()
 				? "none named yet" : String.join(", ", TalkingMobs.places.names())));
-		feedback(context, "  /" + ALIAS + " opens the settings screen, /" + ALIAS
-				+ " test checks it all works.");
 		return 1;
 	}
 
