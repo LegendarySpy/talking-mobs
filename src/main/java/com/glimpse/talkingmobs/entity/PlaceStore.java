@@ -1,6 +1,5 @@
 package com.glimpse.talkingmobs.entity;
 
-import com.glimpse.talkingmobs.util.JsonStore;
 import com.glimpse.talkingmobs.util.SavedFile;
 
 import java.nio.file.Path;
@@ -30,11 +29,10 @@ public class PlaceStore extends SavedFile {
 	public Map<String, Place> places = new LinkedHashMap<>();
 
 	public static PlaceStore load(Path file) {
-		PlaceStore store = JsonStore.load(file, PlaceStore.class, PlaceStore::new);
+		PlaceStore store = open(file, PlaceStore.class, PlaceStore::new);
 		if (store.places == null) {
 			store.places = new LinkedHashMap<>();
 		}
-		store.boundTo(file);
 		return store;
 	}
 

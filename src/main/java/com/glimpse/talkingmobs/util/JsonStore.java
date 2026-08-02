@@ -1,5 +1,6 @@
 package com.glimpse.talkingmobs.util;
 
+import com.glimpse.talkingmobs.TalkingMobs;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
@@ -23,6 +24,7 @@ public final class JsonStore {
 					return loaded;
 				}
 			} catch (IOException | RuntimeException err) {
+				TalkingMobs.LOG.warn("{} is unreadable, starting it over", file.getFileName(), err);
 			}
 		}
 		return empty.get();

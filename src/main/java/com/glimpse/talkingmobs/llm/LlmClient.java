@@ -102,6 +102,7 @@ public class LlmClient {
 	public static Completion replyStreaming(Settings settings, JsonArray conversation,
 			Consumer<String> onPartial) {
 		HttpResponse<Stream<String>> response = null;
+		// On a 400 naming an optional param, drop it and retry without it.
 		for (int attempt = 0; attempt < OPTIONAL.length + 1; attempt++) {
 			JsonObject payload = basePayload(settings, conversation);
 			payload.addProperty("stream", true);
@@ -161,9 +162,8 @@ public class LlmClient {
 		String text = speakable(raw.toString());
 		if (text.isBlank()) {
 			throw new LlmException(raw.isEmpty()
-					? "The model returned an empty reply."
-					: "The model only produced thinking and never spoke. Raise the reply budget "
-							+ "with /tm set tokens, or pick a model without reasoning.");
+					? "empty reply"
+					: "all thinking, no reply. raise /tm set tokens");
 		}
 		return new Completion(text, usage[0], usage[1]);
 	}
@@ -225,7 +225,7 @@ public class LlmClient {
 			if (used.has("completion_tokens")) {
 				usage[1] = used.get("completion_tokens").getAsLong();
 			}
-		} catch (RuntimeException err) {
+		} catch (RuntimeException ignored) {
 		}
 	}
 

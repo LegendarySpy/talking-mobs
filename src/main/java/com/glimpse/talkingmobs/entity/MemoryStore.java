@@ -1,7 +1,6 @@
 package com.glimpse.talkingmobs.entity;
 
 import com.glimpse.talkingmobs.llm.LlmClient;
-import com.glimpse.talkingmobs.util.JsonStore;
 import com.glimpse.talkingmobs.util.SavedFile;
 
 import java.nio.file.Path;
@@ -14,14 +13,13 @@ import java.util.UUID;
 
 public class MemoryStore extends SavedFile {
 	private static final String[] NAMES = {
-			"John", "Marta", "Bram", "Elsie", "Tobias", "Nell", "Hank", "Ingrid",
-			"Otto", "Prudence", "Silas", "Wren", "Cordelia", "Gus", "Hazel", "Bartholomew",
-			"Ivy", "Rufus", "Agnes", "Mortimer", "June", "Clive", "Winnifred", "Dorian",
-			"Peg", "Alfie", "Ruth", "Cyrus", "Nora", "Edwin", "Greta", "Lionel",
-			"Maud", "Percy", "Verity", "Ambrose", "Sybil", "Horace", "Delia", "Barnaby",
-			"Iris", "Fergus", "Opal", "Reginald", "Beatrix", "Jasper", "Willa", "Osric",
-			"Constance", "Merle", "Tibby", "Roland", "Esme", "Wilbur", "Fenn", "Marigold",
-			"Crispin", "Lettie", "Abel", "Rosalind", "Hollis", "Dot", "Ned", "Philippa"
+			"John", "Marta", "Bram", "Elsie", "Tobias", "Nell", "Hank",
+			"Ingrid", "Otto", "Silas", "Wren", "Gus", "Hazel", "Dave", "Ivy",
+			"Rufus", "Agnes", "June", "Clive", "Dorian", "Peg", "Alfie", "Ruth",
+			"Nora", "Edwin", "Greta", "Kevin", "Maud", "Percy", "Sybil",
+			"Horace", "Delia", "Barnaby", "Iris", "Fergus", "Opal", "Beatrix",
+			"Jasper", "Willa", "Steve", "Merle", "Tibby", "Roland", "Esme",
+			"Wilbur", "Fenn", "Lettie", "Abel", "Hollis", "Dot", "Ned", "Brenda"
 	};
 
 	public static class Conversation {
@@ -151,11 +149,10 @@ public class MemoryStore extends SavedFile {
 	}
 
 	public static MemoryStore load(Path file) {
-		MemoryStore store = JsonStore.load(file, MemoryStore.class, MemoryStore::new);
+		MemoryStore store = open(file, MemoryStore.class, MemoryStore::new);
 		if (store.conversations == null) {
 			store.conversations = new ConcurrentHashMap<>();
 		}
-		store.boundTo(file);
 		return store;
 	}
 }

@@ -1,6 +1,5 @@
 package com.glimpse.talkingmobs.llm;
 
-import com.glimpse.talkingmobs.util.JsonStore;
 import com.glimpse.talkingmobs.util.SavedFile;
 
 import java.nio.file.Path;
@@ -56,11 +55,10 @@ public class TokenLedger extends SavedFile {
 	}
 
 	public static TokenLedger load(Path file) {
-		TokenLedger store = JsonStore.load(file, TokenLedger.class, TokenLedger::new);
+		TokenLedger store = open(file, TokenLedger.class, TokenLedger::new);
 		if (store.worlds == null) {
 			store.worlds = new HashMap<>();
 		}
-		store.boundTo(file);
 		return store;
 	}
 }

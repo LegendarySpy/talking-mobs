@@ -1,6 +1,5 @@
 package com.glimpse.talkingmobs.entity;
 
-import com.glimpse.talkingmobs.util.JsonStore;
 import com.glimpse.talkingmobs.util.SavedFile;
 
 import java.nio.file.Path;
@@ -38,11 +37,10 @@ public class GossipStore extends SavedFile {
 	public List<Entry> entries = new ArrayList<>();
 
 	public static GossipStore load(Path file) {
-		GossipStore store = JsonStore.load(file, GossipStore.class, GossipStore::new);
+		GossipStore store = open(file, GossipStore.class, GossipStore::new);
 		if (store.entries == null) {
 			store.entries = new ArrayList<>();
 		}
-		store.boundTo(file);
 		store.prune();
 		return store;
 	}
