@@ -41,17 +41,21 @@ public final class Diagnostics {
 	private static Check glimpseInstalled() {
 		String path = GlimpseCli.path();
 		if (path == null) {
-			return new Check(Result.WARN, "Glimpse",
-					"not installed, so your voice has nowhere on-device to go. "
-							+ "Get it from tryglimpse.cc");
+			return new Check(Result.WARN, "Glimpse", "not installed. tryglimpse.cc");
 		}
 		List<String> models = GlimpseCli.models();
-		return models.isEmpty()
-				? new Check(Result.WARN, "Glimpse",
-						path + ", but no speech model is installed yet. Add one in Glimpse.")
-				: new Check(Result.PASS, "Glimpse",
-						models.size() + " speech model" + (models.size() == 1 ? "" : "s")
-								+ " installed, running on-device");
+		// Remote first. Those users have no local model and never see the check below.
+		if (GlimpseCli.sendsAudioAway()) {
+			return new Check(Result.WARN, "Glimpse",
+					"set to a remote model, so your voice leaves this machine. "
+							+ "Pick a local one in Glimpse");
+		}
+		if (models.isEmpty()) {
+			return new Check(Result.WARN, "Glimpse", path + ", no speech model installed");
+		}
+		return new Check(Result.PASS, "Glimpse",
+				models.size() + " speech model" + (models.size() == 1 ? "" : "s")
+						+ " installed, running on-device");
 	}
 
 	private static void speech(Settings settings, List<Check> checks) {
@@ -61,8 +65,7 @@ public final class Diagnostics {
 						+ Http.base(settings.speechEndpoint);
 
 		if (settings.speechModel.isBlank() && !settings.isGlimpse()) {
-			checks.add(new Check(Result.WARN, "Speech",
-					"no model set, which most providers reject. Try /tm speech model"));
+			checks.add(new Check(Result.WARN, "Speech", "no model set"));
 		}
 
 		Path wav = null;
@@ -75,7 +78,7 @@ public final class Diagnostics {
 		} catch (SpeechClient.SpeechException err) {
 			checks.add(new Check(Result.FAIL, "Speech", err.getMessage()));
 		} catch (Exception err) {
-			checks.add(new Check(Result.FAIL, "Speech", "could not be tested: " + err));
+			checks.add(new Check(Result.FAIL, "Speech", "test blew up: " + err));
 		} finally {
 			if (wav != null) {
 				try {
@@ -92,18 +95,15 @@ public final class Diagnostics {
 
 		List<String> available = ModelCatalog.fetch(settings.llmEndpoint, settings.llmKey());
 		if (available.isEmpty()) {
-			checks.add(new Check(Result.WARN, "Model list",
-					where + " did not list any models, so there is nothing to autocomplete"));
+			checks.add(new Check(Result.WARN, "Model list", where + " lists no models"));
 		} else if (settings.llmModel.isBlank()) {
 			checks.add(new Check(Result.WARN, "Model",
-					"none chosen, so the server picks. " + available.size()
-							+ " available; see /tm models"));
+					"none set, server picks (" + available.size() + " available)"));
 		} else if (available.contains(settings.llmModel)) {
 			checks.add(new Check(Result.PASS, "Model", settings.llmModel));
 		} else {
 			checks.add(new Check(Result.FAIL, "Model",
-					"\"" + settings.llmModel + "\" is not one of the "
-							+ available.size() + " this provider offers; see /tm models"));
+					"\"" + settings.llmModel + "\" isn't in this provider's list"));
 		}
 
 		try {
@@ -112,9 +112,7 @@ public final class Diagnostics {
 			long took = System.currentTimeMillis() - started;
 			if (reply.text().isBlank()) {
 				checks.add(new Check(Result.FAIL, "Reply",
-						"the model spent its whole " + settings.llmMaxTokens
-								+ " token budget thinking and never spoke. Raise it with /tm set "
-								+ "tokens, or pick a model without reasoning"));
+						"burned the whole " + settings.llmMaxTokens + " token budget on thinking"));
 				return;
 			}
 			checks.add(new Check(Result.PASS, "Reply",

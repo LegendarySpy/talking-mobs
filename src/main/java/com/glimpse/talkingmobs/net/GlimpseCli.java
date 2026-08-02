@@ -79,15 +79,11 @@ public class GlimpseCli {
 	public static String transcribe(Path wav, String model, String language) {
 		String cli = path();
 		if (cli == null) {
-			throw new SpeechClient.SpeechException(
-					"Glimpse is not installed. Get it from tryglimpse.cc, "
-							+ "or point listening somewhere else in /tm.");
+			throw new SpeechClient.SpeechException("Glimpse isn't installed. tryglimpse.cc");
 		}
 		String local = localModel(model);
 		if (local == null) {
-			throw new SpeechClient.SpeechException(
-					"Glimpse has no on-device speech model installed. Add one in Glimpse, "
-							+ "then pick it in /tm.");
+			throw new SpeechClient.SpeechException("no on-device speech model installed");
 		}
 		List<String> command = new ArrayList<>(List.of(cli, "transcribe",
 				wav.toAbsolutePath().toString(), "--stdout", "--no-cleanup", "--json",
@@ -97,8 +93,7 @@ public class GlimpseCli {
 		}
 		String out = run(command, TRANSCRIBE_SECONDS);
 		if (out == null) {
-			throw new SpeechClient.SpeechException(
-					"Glimpse could not transcribe that. Check a local speech model is installed.");
+			throw new SpeechClient.SpeechException("Glimpse couldn't transcribe that");
 		}
 		return spoken(out);
 	}
@@ -133,6 +128,14 @@ public class GlimpseCli {
 		return "";
 	}
 
+	private static volatile String active = "";
+
+	// cachedModels is local models only, so anything else active means remote speech.
+	public static boolean sendsAudioAway() {
+		String chosen = active;
+		return !chosen.isBlank() && !cachedModels.contains(chosen);
+	}
+
 	private static List<String> read() {
 		List<String> keys = new ArrayList<>();
 		String cli = path();
@@ -145,6 +148,9 @@ public class GlimpseCli {
 		}
 		try {
 			JsonObject json = JsonParser.parseString(out).getAsJsonObject();
+			active = json.has("active") && !json.get("active").isJsonNull()
+					? json.get("active").getAsString()
+					: "";
 			JsonArray models = json.getAsJsonArray("models");
 			for (JsonElement element : models) {
 				JsonObject model = element.getAsJsonObject();
@@ -154,7 +160,7 @@ public class GlimpseCli {
 					keys.add(model.get("key").getAsString());
 				}
 			}
-		} catch (RuntimeException err) {
+		} catch (RuntimeException ignored) {
 		}
 		return keys;
 	}
