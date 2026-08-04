@@ -19,6 +19,7 @@ public class Voice {
 				return ((MobSoundAccessor) mob).talkingmobs$ambientSound();
 			}
 		} catch (Throwable err) {
+			// mixin didn't apply, fall through to the table below
 		}
 		return null;
 	}

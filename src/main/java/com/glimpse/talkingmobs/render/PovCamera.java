@@ -30,6 +30,8 @@ public class PovCamera {
 		Entity previous = client.getCameraEntity();
 
 		try {
+			// One frame by hand. The finally must put the camera back or the player
+			// is left looking out of a chicken.
 			client.setCameraEntity(entity);
 
 			GameRenderer renderer = client.gameRenderer;
