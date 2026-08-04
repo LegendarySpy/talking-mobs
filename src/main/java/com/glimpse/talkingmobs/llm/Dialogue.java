@@ -8,12 +8,30 @@ import java.util.regex.Pattern;
 public class Dialogue {
 	private static final java.util.Set<String> TOOLS = java.util.Set.of("see", "scan", "recall", "listen", "inspect", "wares");
 
+	// Words models reach for that are not in the list they were given. <stop/> in
+	// particular: told to leave off an attack they announce it and invent the tag.
+	private static final java.util.Map<String, String> ALIASES = java.util.Map.of(
+			"stop", "stay",
+			"halt", "stay",
+			"cease", "stay",
+			"calm", "stay",
+			"wait", "stay",
+			"come", "approach",
+			"leave", "flee",
+			"listen_to", "listen");
+
 	public static final String VERBS =
 			"follow|stay|approach|flee|look|emote|name|attack|sit|stand|jump|befriend|goto|remember"
-					+ "|see|scan|recall|listen|inspect|wares";
+					+ "|see|scan|recall|listen|inspect|wares"
+					+ "|stop|halt|cease|calm|wait|come|leave";
 
 	public static boolean isTool(String verb) {
 		return TOOLS.contains(verb);
+	}
+
+	private static String canonical(String verb) {
+		String lower = verb.toLowerCase();
+		return ALIASES.getOrDefault(lower, lower);
 	}
 
 	private static final Pattern SAY =
@@ -25,6 +43,17 @@ public class Dialogue {
 
 	private static final Pattern ANY_TAG = Pattern.compile("<[^>]*>");
 	private static final Pattern PARTIAL_TAG = Pattern.compile("<[^>]*$");
+
+	private static final String CARRIES_VALUE = "emote|name|attack|recall|inspect|remember|goto";
+
+	// These hold a value. Close one sloppily and "<emote>surprised happy" gets spoken.
+	private static final Pattern VALUE_ELEMENT = Pattern.compile(
+			"<(" + CARRIES_VALUE + ")\\s*>.*?(?:</\\s*\\1\\s*>|(?=<))",
+			Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
+	private static final Pattern UNKNOWN_ELEMENT = Pattern.compile(
+			"<(?!say\\b)([a-z_][a-z0-9_]*)\\s*>.*?</\\s*\\1\\s*>",
+			Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
 	public record Act(String verb, String value) {
 	}
@@ -41,7 +70,7 @@ public class Dialogue {
 		Matcher action = ACTION.matcher(raw);
 		while (action.find()) {
 			String value = action.group(2) == null ? "" : action.group(2).trim();
-			acts.add(new Act(action.group(1).toLowerCase(), value));
+			acts.add(new Act(canonical(action.group(1)), value));
 		}
 
 		String speech;
@@ -49,11 +78,30 @@ public class Dialogue {
 		if (say.find()) {
 			speech = say.group(1);
 		} else {
-			speech = ACTION.matcher(raw).replaceAll(" ");
+			speech = VALUE_ELEMENT.matcher(raw).replaceAll(" ");
+			speech = UNKNOWN_ELEMENT.matcher(speech).replaceAll(" ");
+			speech = ACTION.matcher(speech).replaceAll(" ");
 		}
 		return new Reply(clean(speech), List.copyOf(acts));
 	}
 
+	public static String withoutSelfName(String reply, String name) {
+		if (reply == null || name == null || name.isBlank()
+				|| !reply.regionMatches(true, 0, name, 0, name.length())) {
+			return reply;
+		}
+		int after = name.length();
+		while (after < reply.length() && Character.isWhitespace(reply.charAt(after))) {
+			after++;
+		}
+		if (after >= reply.length() || reply.charAt(after) != ':') {
+			return reply;
+		}
+		String rest = reply.substring(after + 1).trim();
+		return rest.isEmpty() ? reply : rest;
+	}
+
+	// Runs on every delta, so cut at the first '<' instead of waiting for a close.
 	public static String streaming(String partial) {
 		if (partial == null || partial.isBlank()) {
 			return "";
