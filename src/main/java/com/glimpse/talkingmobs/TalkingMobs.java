@@ -385,7 +385,7 @@ public class TalkingMobs implements ClientModInitializer {
 		if (config.gossip) {
 			gossip.describe(context, speaking.getX(), speaking.getY(), speaking.getZ());
 		}
-		context.put("what you are doing", MobActions.describeActivity(context.uuid));
+		context.put("what you are doing", MobActions.describeActivity(client, speaking));
 		return new Opening(speaking, context, context.displayName(),
 				config.actions && MobActions.available(client), speaking instanceof Merchant);
 	}
@@ -475,23 +475,30 @@ public class TalkingMobs implements ClientModInitializer {
 
 	private static void deliver(Minecraft client, Opening opening, String reply,
 			List<Dialogue.Act> acts) {
+		// Any reply restarts the clock, or a mob greets you the second you stop talking.
+		long spokeAt = System.currentTimeMillis();
+		lastAmbient = spokeAt;
+		AMBIENT_SEEN.put(opening.entity().getUUID(), spokeAt);
+
 		MobActions.perform(client, opening.entity(), acts);
-		if (reply.isBlank()) {
+		String spoken = Dialogue.withoutSelfName(reply, opening.displayName());
+		if (spoken.isBlank()) {
 			Bubble.clear();
 			return;
 		}
 		Voice.speak(client, opening.entity());
 		if (config.showsBubble()) {
-			Bubble.speaking(reply, config.bubbleSeconds);
+			Bubble.speaking(spoken, config.bubbleSeconds);
 		} else {
 			Bubble.clear();
 		}
 		if (config.showsChat()) {
 			tell(client, Component.literal("<" + opening.displayName() + "> ")
 					.withStyle(ChatFormatting.YELLOW)
-					.append(Component.literal(reply).withStyle(ChatFormatting.WHITE)));
+					.append(Component.literal(spoken).withStyle(ChatFormatting.WHITE)));
 		}
 	}
+
 
 	private static void abandon(Minecraft client, String message, ChatFormatting style) {
 		client.execute(() -> {

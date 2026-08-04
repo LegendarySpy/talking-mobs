@@ -2,6 +2,7 @@ package com.glimpse.talkingmobs.entity;
 
 import com.glimpse.talkingmobs.TalkingMobs;
 import com.glimpse.talkingmobs.llm.Dialogue;
+import com.glimpse.talkingmobs.mixin.MobTargetAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.particles.ParticleOptions;
@@ -11,7 +12,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -36,6 +41,8 @@ public class MobActions {
 	private static final Map<UUID, PlaceStore.Place> ERRANDS = new ConcurrentHashMap<>();
 	private static final Map<UUID, Grudge> GRUDGES = new ConcurrentHashMap<>();
 	private static final long GRUDGE_MILLIS = 30_000;
+	private static final Map<UUID, Long> TRUCE = new ConcurrentHashMap<>();
+	private static final long TRUCE_MILLIS = 120_000;
 
 	private record Grudge(UUID victim, long until) {
 	}
@@ -49,7 +56,14 @@ public class MobActions {
 		return until != null && until > System.currentTimeMillis();
 	}
 
-	public static String describeActivity(UUID uuid) {
+	public static String describeActivity(Minecraft client, Entity clientEntity) {
+		UUID uuid = clientEntity.getUUID();
+		// Ask the server what it is actually set on. A hostile mob attacking you of its
+		// own accord has no grudge on record here, and the client copy has no target.
+		String fighting = currentTarget(client, clientEntity);
+		if (!fighting.isEmpty()) {
+			return fighting;
+		}
 		if (isFollowing(uuid)) {
 			return "you are following this player about";
 		}
@@ -61,6 +75,25 @@ public class MobActions {
 			return "you are set on attacking someone right now";
 		}
 		return "";
+	}
+
+	private static String currentTarget(Minecraft client, Entity clientEntity) {
+		if (!available(client)) {
+			return "";
+		}
+		CompletableFuture<String> answer = new CompletableFuture<>();
+		client.execute(() -> onServer(client, clientEntity, (mob, player, level) -> {
+			LivingEntity target = mob.getTarget();
+			answer.complete(target == null ? ""
+					: target == player
+							? "you are attacking this player, right now, as they speak"
+							: "you are attacking " + target.getName().getString() + " right now");
+		}));
+		try {
+			return answer.get(300, TimeUnit.MILLISECONDS);
+		} catch (Exception err) {
+			return "";
+		}
 	}
 
 	public static String describeWares(Minecraft client, Entity clientEntity) {
@@ -122,9 +155,7 @@ public class MobActions {
 				case "stay", "sit", "flee" -> {
 					FOLLOWING.remove(uuid);
 					ERRANDS.remove(uuid);
-					if (act.verb().equals("stay")) {
-						GRUDGES.remove(uuid);
-					}
+					GRUDGES.remove(uuid);
 				}
 				case "goto" -> FOLLOWING.remove(uuid);
 				default -> {
@@ -138,6 +169,78 @@ public class MobActions {
 		});
 	}
 
+	// Clearing the target achieves nothing on its own: the targeting goals just pick
+	// the player again on the very next tick. The control flag is what actually holds
+	// them off, and it stays off until the truce runs out.
+	private static void callOff(Mob mob) {
+		mob.setTarget(null);
+		mob.setLastHurtByMob(null);
+		if (mob instanceof NeutralMob neutral) {
+			neutral.stopBeingAngry();
+		}
+		forgetTargetMemory(mob);
+		if (holdOffTargeting(mob, true)) {
+			TRUCE.put(mob.getUUID(), System.currentTimeMillis() + TRUCE_MILLIS);
+		}
+	}
+
+	private static boolean holdOffTargeting(Mob mob, boolean off) {
+		try {
+			GoalSelector targeting = ((MobTargetAccessor) mob).talkingmobs$targetSelector();
+			if (off) {
+				targeting.disableControlFlag(Goal.Flag.TARGET);
+			} else {
+				targeting.enableControlFlag(Goal.Flag.TARGET);
+			}
+			return true;
+		} catch (Throwable err) {
+			return false;
+		}
+	}
+
+	// Piglins, hoglins and the like keep their quarry in the brain rather than a goal.
+	private static void forgetTargetMemory(Mob mob) {
+		try {
+			mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
+			mob.getBrain().eraseMemory(MemoryModuleType.ANGRY_AT);
+		} catch (Throwable err) {
+			// mob has no such memory, nothing to forget
+		}
+	}
+
+	private static void resume(Mob mob) {
+		holdOffTargeting(mob, false);
+	}
+
+	private static void tickTruces(Minecraft client, Map<UUID, Entity> present) {
+		if (TRUCE.isEmpty()) {
+			return;
+		}
+		long now = System.currentTimeMillis();
+		for (Map.Entry<UUID, Long> entry : TRUCE.entrySet()) {
+			Entity entity = present.get(entry.getKey());
+			if (entity == null) {
+				continue;
+			}
+			boolean over = entry.getValue() < now;
+			if (over) {
+				TRUCE.remove(entry.getKey());
+			}
+			onServer(client, entity, (mob, player, level) -> {
+				// Hit it while it is standing down and the truce is off. Otherwise you
+				// could talk anything into holding still and kill it for free.
+				if (over || mob.getLastHurtByMob() == player) {
+					TRUCE.remove(mob.getUUID());
+					resume(mob);
+					return;
+				}
+				// A brain mob will have picked its quarry up again by now.
+				mob.setTarget(null);
+				forgetTargetMemory(mob);
+			});
+		}
+	}
+
 	private static void run(Dialogue.Act act, Mob mob, Player player, ServerLevel level) {
 		switch (act.verb()) {
 			case "follow", "approach" -> {
@@ -147,8 +250,12 @@ public class MobActions {
 				mob.getNavigation().moveTo(player, SPEED);
 				mob.lookAt(player, 30f, 30f);
 			}
-			case "stay" -> mob.getNavigation().stop();
+			case "stay" -> {
+				mob.getNavigation().stop();
+				callOff(mob);
+			}
 			case "flee" -> {
+				callOff(mob);
 				Vec3 away = mob.position().subtract(player.position()).normalize().scale(12);
 				Vec3 target = mob.position().add(away);
 				mob.getNavigation().moveTo(target.x, target.y, target.z, SPEED * 1.3);
@@ -177,6 +284,8 @@ public class MobActions {
 				}
 			}
 			case "attack" -> {
+				TRUCE.remove(mob.getUUID());
+				resume(mob);
 				LivingEntity victim = act.value().isBlank()
 						? nearestEnemy(mob, level).orElse(null)
 						: namedNearby(act.value(), mob, level);
@@ -194,6 +303,7 @@ public class MobActions {
 			}
 			case "sit" -> {
 				mob.getNavigation().stop();
+				callOff(mob);
 				if (mob instanceof TamableAnimal tamable) {
 					tamable.setInSittingPose(true);
 				}
@@ -270,18 +380,20 @@ public class MobActions {
 	}
 
 	public static void tick(Minecraft client) {
-		if ((FOLLOWING.isEmpty() && ERRANDS.isEmpty() && GRUDGES.isEmpty())
+		if ((FOLLOWING.isEmpty() && ERRANDS.isEmpty() && GRUDGES.isEmpty() && TRUCE.isEmpty())
 				|| !available(client) || client.level == null) {
 			return;
 		}
 		java.util.Set<UUID> wanted = new java.util.HashSet<>(FOLLOWING.keySet());
 		wanted.addAll(ERRANDS.keySet());
 		wanted.addAll(GRUDGES.keySet());
+		wanted.addAll(TRUCE.keySet());
 		for (Grudge grudge : GRUDGES.values()) {
 			wanted.add(grudge.victim());
 		}
 		Map<UUID, Entity> present = resolve(client, wanted);
 
+		tickTruces(client, present);
 		tickErrands(client, present);
 		tickGrudges(client, present);
 		if (FOLLOWING.isEmpty()) {
@@ -363,6 +475,7 @@ public class MobActions {
 		if (server == null || client.level == null || client.player == null) {
 			return;
 		}
+		// Ids here, entities on the far side. The client copies are different objects.
 		int entityId = clientEntity.getId();
 		int playerId = client.player.getId();
 		var dimension = client.level.dimension();
