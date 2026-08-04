@@ -18,9 +18,11 @@ import java.util.List;
 
 public class BubbleRenderer {
 	private static final int MAX_WIDTH = 180;
-	private static final int PADDING = 4;
+	private static final int PADDING = 5;
+	private static final int TAIL = 4;
 	private static final int TEXT_COLOUR = 0xFFFFFF;
 	private static final int BACKGROUND = 0x000000;
+	private static final int RIM = 0xFFFFFF;
 
 	public static void register() {
 		HudElementRegistry.addLast(
@@ -93,13 +95,21 @@ public class BubbleRenderer {
 		int boxHeight = lines.size() * font.lineHeight + PADDING * 2;
 
 		int left = centreX - boxWidth / 2;
-		int top = bottomY - boxHeight;
+		int top = bottomY - boxHeight - TAIL;
 
-		left = Math.max(2, Math.min(left, screenWidth - boxWidth - 2));
-		top = Math.max(2, Math.min(top, screenHeight - boxHeight - 2));
+		left = Math.max(3, Math.min(left, screenWidth - boxWidth - 3));
+		top = Math.max(3, Math.min(top, screenHeight - boxHeight - TAIL - 3));
+		int right = left + boxWidth;
+		int bottom = top + boxHeight;
 
-		int backgroundAlpha = (int) (alpha * 0.75f * 255) << 24;
-		graphics.fill(left, top, left + boxWidth, top + boxHeight, backgroundAlpha | BACKGROUND);
+		// Follows the mob when the box is clamped, but has to stay on the box.
+		int tailX = Math.max(left + TAIL + 3, Math.min(centreX, right - TAIL - 3));
+
+		int rimAlpha = (int) (alpha * 0.35f * 255) << 24;
+		int backgroundAlpha = (int) (alpha * 0.78f * 255) << 24;
+		shape(graphics, left - 1, top - 1, right + 1, bottom + 1, tailX, TAIL + 1,
+				rimAlpha | RIM);
+		shape(graphics, left, top, right, bottom, tailX, TAIL, backgroundAlpha | BACKGROUND);
 
 		int textAlpha = (int) (alpha * 255) << 24;
 		int y = top + PADDING;
@@ -107,6 +117,20 @@ public class BubbleRenderer {
 			int x = left + (boxWidth - font.width(line)) / 2;
 			graphics.text(font, line, x, y, textAlpha | TEXT_COLOUR);
 			y += font.lineHeight;
+		}
+	}
+
+	// Drawn twice, once a pixel bigger, to get the rim.
+	private static void shape(GuiGraphicsExtractor graphics, int left, int top, int right,
+			int bottom, int tailX, int tail, int colour) {
+		graphics.fill(left + 3, top, right - 3, top + 1, colour);
+		graphics.fill(left + 1, top + 1, right - 1, top + 3, colour);
+		graphics.fill(left, top + 3, right, bottom - 3, colour);
+		graphics.fill(left + 1, bottom - 3, right - 1, bottom - 1, colour);
+		graphics.fill(left + 3, bottom - 1, right - 3, bottom, colour);
+		for (int step = 0; step < tail; step++) {
+			int half = tail - step;
+			graphics.fill(tailX - half, bottom + step, tailX + half, bottom + step + 1, colour);
 		}
 	}
 
