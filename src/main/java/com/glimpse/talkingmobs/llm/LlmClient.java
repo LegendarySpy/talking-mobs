@@ -163,7 +163,7 @@ public class LlmClient {
 		if (text.isBlank()) {
 			throw new LlmException(raw.isEmpty()
 					? "empty reply"
-					: "all thinking, no reply. raise /tm set tokens");
+					: "all thinking, no reply. raise /tmob set tokens");
 		}
 		return new Completion(text, usage[0], usage[1]);
 	}

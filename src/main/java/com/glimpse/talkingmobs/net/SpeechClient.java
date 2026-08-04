@@ -56,7 +56,7 @@ public class SpeechClient {
 					? "Can't reach the Glimpse API: "
 							+ Http.unreachable(settings.speechEndpoint, err)
 							+ ". Start it with \"glimpse api start\", or switch listening to "
-							+ "Glimpse in /tm, which needs no server."
+							+ "Glimpse in /tmob, which needs no server."
 					: "Can't hear you: " + Http.unreachable(settings.speechEndpoint, err));
 		}
 

@@ -35,7 +35,7 @@ import java.util.function.Supplier;
 
 public class Commands {
 	private static final String ROOT = "talkingmobs";
-	private static final String ALIAS = "tm";
+	private static final String ALIAS = "tmob";
 
 	private static final List<String> OUTPUTS = List.of("bubble", "chat", "both");
 	private static final List<String> EFFORTS = List.of("none", "low", "medium", "high", "default");
