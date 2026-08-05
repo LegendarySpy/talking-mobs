@@ -397,7 +397,7 @@ public class TalkingMobs implements ClientModInitializer {
 		try {
 			boolean canSense = config.agentSteps > 1;
 			PromptBuilder.Abilities can = new PromptBuilder.Abilities(config.vision && canSense,
-					canSense, opening.canAct(), opening.canTrade(), config.eager);
+					canSense, opening.canAct(), opening.canTrade());
 			String prompt = PromptBuilder.system(context, can, places.names());
 			var conversation = LlmClient.messages(prompt, memory.history(context.uuid), heard, null);
 

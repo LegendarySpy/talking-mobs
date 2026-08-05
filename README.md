@@ -49,8 +49,6 @@ Timings are on an M2 MacBook Pro. Below about 1B the XML falls apart and mobs st
 
 LFM2.5 is a reasoning model, and it spends 300 to 800 tokens thinking before it says anything. The reply budget defaults to 2048 to leave room for that. Set it lower and mobs go quiet, because the thinking eats the whole budget before they get a word out.
 
-`/tmob feature eager true` makes mobs readier to do as they are asked, which is handy when you are showing the mod to someone.
-
 For Glimpse, any local model transcribes a short sentence in about a second. `parakeet_unified_en_int8` is the one I would recommend.
 
 ## Commands
@@ -68,7 +66,7 @@ For Glimpse, any local model transcribes a short sentence in about a second. `pa
 | `/tmob speech provider\|endpoint\|key\|model\|language` | the listening half |
 | `/tmob llm provider\|endpoint\|key\|model` | the replying half |
 | `/tmob set <knob> <value>` | tokens, steps, temperature, sentences, memory, range, bubble timings |
-| `/tmob feature <name> <true\|false>` | actions, events, surroundings, relationships, gossip, overhear, ambient, vision, eager |
+| `/tmob feature <name> <true\|false>` | actions, events, surroundings, relationships, gossip, overhear, ambient, vision |
 | `/tmob stats` | tokens spent this session, this world, and ever |
 | `/tmob forget [all]` | make one creature, or everyone, forget you |
 

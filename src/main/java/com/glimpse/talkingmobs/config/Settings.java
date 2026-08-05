@@ -34,8 +34,6 @@ public class Settings {
 
 	public double llmTemperature = 0.7;
 
-	public boolean eager = false;
-
 	public int replySentences = 2;
 
 	public boolean vision = false;
