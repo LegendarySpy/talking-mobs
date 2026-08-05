@@ -6,7 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class Dialogue {
-	private static final java.util.Set<String> TOOLS = java.util.Set.of("see", "scan", "recall", "listen", "inspect", "wares");
+	private static final java.util.Set<String> TOOLS = java.util.Set.of("see", "scan", "recall", "listen", "inspect", "wares", "places");
 
 	// Words models reach for that are not in the list they were given. <stop/> in
 	// particular: told to leave off an attack they announce it and invent the tag.
@@ -22,7 +22,7 @@ public class Dialogue {
 
 	public static final String VERBS =
 			"follow|stay|approach|flee|look|emote|name|attack|sit|stand|jump|befriend|goto|remember"
-					+ "|see|scan|recall|listen|inspect|wares"
+					+ "|see|scan|recall|listen|inspect|wares|places"
 					+ "|stop|halt|cease|calm|wait|come|leave";
 
 	public static boolean isTool(String verb) {

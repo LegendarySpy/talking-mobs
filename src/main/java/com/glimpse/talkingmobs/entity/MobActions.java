@@ -40,6 +40,8 @@ public class MobActions {
 	private static final long FOLLOW_MILLIS = 90_000;
 	private static final long APPROACH_MILLIS = 8_000;
 	private static final long ERRAND_MILLIS = 90_000;
+	private static final double HOP = 12.0;
+	private static final float PATH_ROOM = 32f;
 
 	private static final Map<UUID, Long> FOLLOWING = new ConcurrentHashMap<>();
 	private static final Map<UUID, PlaceStore.Place> ERRANDS = new ConcurrentHashMap<>();
@@ -235,17 +237,37 @@ public class MobActions {
 			tamable.setInSittingPose(false);
 		}
 		mob.getGoalSelector().disableControlFlag(Goal.Flag.MOVE);
-		remember(mob, MemoryModuleType.WALK_TARGET, new WalkTarget(player, (float) SPEED, 2));
 		remember(mob, MemoryModuleType.LOOK_TARGET, new EntityTracker(player, true));
-		mob.getNavigation().moveTo(player, SPEED);
+		mob.getNavigation().setRequiredPathLength(PATH_ROOM);
+		if (mob.distanceTo(player) <= HOP) {
+			remember(mob, MemoryModuleType.WALK_TARGET, new WalkTarget(player, (float) SPEED, 2));
+			mob.getNavigation().moveTo(player, SPEED);
+		} else {
+			Vec3 leg = nextLeg(mob, player.getX(), player.getY(), player.getZ());
+			remember(mob, MemoryModuleType.WALK_TARGET, new WalkTarget(leg, (float) SPEED, 2));
+			mob.getNavigation().moveTo(leg.x, leg.y, leg.z, SPEED);
+		}
 		mob.lookAt(player, 30f, 30f);
 	}
 
 	private static void walkTo(Mob mob, double x, double y, double z) {
 		mob.getGoalSelector().disableControlFlag(Goal.Flag.MOVE);
-		remember(mob, MemoryModuleType.WALK_TARGET,
-				new WalkTarget(new Vec3(x, y, z), (float) SPEED, 2));
-		mob.getNavigation().moveTo(x, y, z, SPEED);
+		Vec3 leg = nextLeg(mob, x, y, z);
+		remember(mob, MemoryModuleType.WALK_TARGET, new WalkTarget(leg, (float) SPEED, 2));
+		mob.getNavigation().setRequiredPathLength(PATH_ROOM);
+		mob.getNavigation().moveTo(leg.x, leg.y, leg.z, SPEED);
+	}
+
+	// Vanilla will not path further than a mob's follow range, which is 16 blocks for
+	// most animals, and returns no path at all beyond it. So walk it in stages.
+	private static Vec3 nextLeg(Mob mob, double x, double y, double z) {
+		double dx = x - mob.getX();
+		double dz = z - mob.getZ();
+		double flat = Math.sqrt(dx * dx + dz * dz);
+		if (flat <= HOP) {
+			return new Vec3(x, y, z);
+		}
+		return new Vec3(mob.getX() + dx / flat * HOP, mob.getY(), mob.getZ() + dz / flat * HOP);
 	}
 
 	private static void releaseMovement(Mob mob) {

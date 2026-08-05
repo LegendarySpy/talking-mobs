@@ -20,6 +20,8 @@ public class AgentLoop {
 		String inspect(String who);
 
 		String wares();
+
+		String places();
 	}
 
 	public record Outcome(String speech, List<Dialogue.Act> actions,
@@ -59,6 +61,7 @@ public class AgentLoop {
 
 			LlmClient.addAssistant(conversation, completion.text());
 			String image = null;
+			boolean askedPlaces = false;
 			StringBuilder found = new StringBuilder();
 			for (Dialogue.Act lookup : lookups) {
 				switch (lookup.verb()) {
@@ -78,11 +81,20 @@ public class AgentLoop {
 							.append(tools.inspect(lookup.value())).append("\n");
 					case "wares" -> found.append("What you have to trade: ")
 							.append(tools.wares()).append("\n");
+					case "places" -> {
+						askedPlaces = true;
+						found.append("Places you know, and where they lie: ")
+								.append(tools.places()).append("\n");
+					}
 					default -> {
 					}
 				}
 			}
-			found.append("Now answer them.");
+			found.append(askedPlaces
+					? "Now either <goto> one of those, spelled exactly as it is written above, "
+							+ "or tell them plainly that you know nowhere like the place they "
+							+ "asked for. Say it in the same reply."
+					: "Now answer them.");
 			LlmClient.addToolResult(conversation, found.toString(), image);
 
 			onPartial.accept("");

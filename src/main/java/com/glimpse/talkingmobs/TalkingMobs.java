@@ -471,6 +471,11 @@ public class TalkingMobs implements ClientModInitializer {
 			public String wares() {
 				return MobActions.describeWares(client, speaking);
 			}
+
+			@Override
+			public String places() {
+				return TalkingMobs.places.describe(speaking.getX(), speaking.getZ());
+			}
 		};
 	}
 
