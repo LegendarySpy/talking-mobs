@@ -38,9 +38,12 @@ import java.util.concurrent.TimeUnit;
 public class MobActions {
 	private static final double SPEED = 1.0;
 	private static final long FOLLOW_MILLIS = 90_000;
+	private static final long APPROACH_MILLIS = 8_000;
+	private static final long ERRAND_MILLIS = 90_000;
 
 	private static final Map<UUID, Long> FOLLOWING = new ConcurrentHashMap<>();
 	private static final Map<UUID, PlaceStore.Place> ERRANDS = new ConcurrentHashMap<>();
+	private static final Map<UUID, Long> ERRAND_UNTIL = new ConcurrentHashMap<>();
 	private static final Map<UUID, Grudge> GRUDGES = new ConcurrentHashMap<>();
 	private static final long GRUDGE_MILLIS = 30_000;
 	private static final Map<UUID, Long> TRUCE = new ConcurrentHashMap<>();
@@ -154,10 +157,20 @@ public class MobActions {
 				case "follow" -> {
 					FOLLOWING.put(uuid, System.currentTimeMillis() + FOLLOW_MILLIS);
 					ERRANDS.remove(uuid);
+					ERRAND_UNTIL.remove(uuid);
+				}
+				case "approach" -> {
+					// Walk over, then stop. Runs through the follow bookkeeping so the
+					// move flag is always handed back by the tick that expires it.
+					FOLLOWING.merge(uuid, System.currentTimeMillis() + APPROACH_MILLIS,
+							Math::max);
+					ERRANDS.remove(uuid);
+					ERRAND_UNTIL.remove(uuid);
 				}
 				case "stay", "sit", "flee" -> {
 					FOLLOWING.remove(uuid);
 					ERRANDS.remove(uuid);
+					ERRAND_UNTIL.remove(uuid);
 					GRUDGES.remove(uuid);
 				}
 				case "goto" -> FOLLOWING.remove(uuid);
@@ -295,6 +308,9 @@ public class MobActions {
 			}
 			case "flee" -> {
 				callOff(mob);
+				// Backing off is a one-off, so hand movement straight back. Holding the
+				// flag here would leave a mob that had been following frozen for good.
+				releaseMovement(mob);
 				Vec3 away = mob.position().subtract(player.position()).normalize().scale(12);
 				Vec3 target = mob.position().add(away);
 				mob.getNavigation().moveTo(target.x, target.y, target.z, SPEED * 1.3);
@@ -304,11 +320,16 @@ public class MobActions {
 					player.getX(), player.getY(), player.getZ());
 			case "goto" -> {
 				PlaceStore.Place place = TalkingMobs.places.find(act.value());
-				if (place != null) {
+				if (place == null) {
+					// Nowhere by that name. Following was already dropped, so give the
+					// mob its legs back rather than leaving it standing still.
+					releaseMovement(mob);
+				} else {
 					if (mob instanceof TamableAnimal tamable) {
 						tamable.setInSittingPose(false);
 					}
 					ERRANDS.put(mob.getUUID(), place);
+					ERRAND_UNTIL.put(mob.getUUID(), System.currentTimeMillis() + ERRAND_MILLIS);
 					FOLLOWING.remove(mob.getUUID());
 					walkTo(mob, place.x, place.y, place.z);
 				}
@@ -494,8 +515,12 @@ public class MobActions {
 			PlaceStore.Place place = errand.getValue();
 			double dx = entity.getX() - place.x;
 			double dz = entity.getZ() - place.z;
-			if (dx * dx + dz * dz < 9.0) {
+			Long until = ERRAND_UNTIL.get(errand.getKey());
+			boolean arrived = dx * dx + dz * dz < 9.0;
+			boolean gaveUp = until != null && until < System.currentTimeMillis();
+			if (arrived || gaveUp) {
 				ERRANDS.remove(errand.getKey());
+				ERRAND_UNTIL.remove(errand.getKey());
 				onServer(client, entity, (mob, player, level) -> releaseMovement(mob));
 				continue;
 			}
