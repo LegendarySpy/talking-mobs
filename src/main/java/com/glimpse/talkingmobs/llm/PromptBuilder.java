@@ -7,7 +7,8 @@ import java.util.Collection;
 import java.util.Map;
 
 public class PromptBuilder {
-	public record Abilities(boolean see, boolean sense, boolean act, boolean trade) {
+	public record Abilities(boolean see, boolean sense, boolean act, boolean trade,
+			boolean eager) {
 	}
 
 	private static String article(String noun) {
@@ -26,7 +27,7 @@ public class PromptBuilder {
 			senses(prompt, can);
 		}
 		if (can.act()) {
-			body(prompt, context, knownPlaces);
+			body(prompt, context, can, knownPlaces);
 		}
 		voice(prompt);
 		return prompt.toString();
@@ -103,7 +104,7 @@ public class PromptBuilder {
 		return doing != null && doing.contains("attacking");
 	}
 
-	private static void body(StringBuilder prompt, EntityContext context,
+	private static void body(StringBuilder prompt, EntityContext context, Abilities can,
 			Collection<String> knownPlaces) {
 		prompt.append("<body>\n");
 		prompt.append("Write your reply as XML. Your words always go inside <say></say>.\n");
@@ -122,14 +123,22 @@ public class PromptBuilder {
 			prompt.append("<goto>a name</goto> set off for somewhere you know: ")
 					.append(String.join(", ", knownPlaces)).append("\n");
 		}
+		prompt.append("Saying a thing does not do it. Every time you agree to something, the ")
+				.append("tag that does it goes in the same reply, or nothing happens at all. ")
+				.append("\"I will follow you\" with no <follow/> means you stand there. The same ")
+				.append("goes for sitting, jumping, coming closer and leaving off an attack.\n");
 		prompt.append("Whatever you are already doing is listed above, and it carries on until ")
-				.append("you stop it. Agreeing to stop is not stopping: if you say you will ")
-				.append("settle, sit, come along, or leave off attacking, you must use the tag ")
-				.append("that actually does it, or nothing will change.\n");
+				.append("you stop it.\n");
 		prompt.append("Speaking and doing happen together in one reply: say your piece inside ")
 				.append("<say>, and put whatever you do alongside it. Never act in silence.\n");
-		prompt.append("Never explain or list these to them. You are under no obligation to obey; ")
-				.append("refuse and use nothing.\n");
+		prompt.append("Never explain or list these to them.\n");
+		if (can.eager()) {
+			prompt.append("When they ask for something you are able to do, do it. Say yes in ")
+					.append("your own voice and use the tag in the same reply. Refuse only if it ")
+					.append("would truly go against what you are.\n");
+		} else {
+			prompt.append("You are under no obligation to obey; refuse and use nothing.\n");
+		}
 		if (isAttacking(context)) {
 			prompt.append("You are attacking as you speak, and your body keeps going while you ")
 					.append("talk. Saying you have stopped does not stop you. If you mean to ")
@@ -141,7 +150,8 @@ public class PromptBuilder {
 
 	private static void voice(StringBuilder prompt) {
 		prompt.append("<voice>\n");
-		prompt.append("Answer in one sentence. Two only if the second is very short. Never a paragraph.\n");
+		prompt.append("Answer in one sentence. Two only if the second is very short. Never a ")
+				.append("paragraph. Stop the moment you have answered.\n");
 		prompt.append("You are not sarcastic, weary, or bleak by default. Whether you are warm, ")
 				.append("plain, or wary follows from what you are and from how this person has ")
 				.append("actually treated you, and from nothing else.\n");

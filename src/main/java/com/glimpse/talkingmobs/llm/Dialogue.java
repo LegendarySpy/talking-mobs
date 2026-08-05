@@ -101,6 +101,31 @@ public class Dialogue {
 		return rest.isEmpty() ? reply : rest;
 	}
 
+	// Models ramble however firmly the prompt tells them not to, and a bubble only
+	// holds so much. Cut at a sentence end rather than mid-word.
+	public static String clip(String speech, int sentences) {
+		if (speech == null || speech.isBlank() || sentences <= 0) {
+			return speech;
+		}
+		int spoken = 0;
+		for (int i = 0; i < speech.length(); i++) {
+			if (".!?".indexOf(speech.charAt(i)) < 0) {
+				continue;
+			}
+			while (i + 1 < speech.length() && ".!?".indexOf(speech.charAt(i + 1)) >= 0) {
+				i++;
+			}
+			if (i + 1 < speech.length() && !Character.isWhitespace(speech.charAt(i + 1))) {
+				continue;
+			}
+			spoken++;
+			if (spoken >= sentences) {
+				return speech.substring(0, i + 1).trim();
+			}
+		}
+		return speech;
+	}
+
 	// Runs on every delta, so cut at the first '<' instead of waiting for a close.
 	public static String streaming(String partial) {
 		if (partial == null || partial.isBlank()) {

@@ -38,9 +38,9 @@ public class Commands {
 	private static final String ALIAS = "tmob";
 
 	private static final List<String> OUTPUTS = List.of("bubble", "chat", "both");
-	private static final List<String> EFFORTS = List.of("none", "low", "medium", "high", "default");
+	private static final List<String> EFFORTS = List.of("low", "medium", "high", "default");
 	private static final List<String> FEATURES = List.of("actions", "events", "surroundings",
-			"relationships", "gossip", "overhear", "ambient", "vision");
+			"relationships", "gossip", "overhear", "ambient", "vision", "eager");
 
 	public static void register() {
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> build(dispatcher));
@@ -315,6 +315,8 @@ public class Commands {
 						(settings, value) -> settings.visionWidth = value))
 				.then(number("memory", 0, 40, "Turns remembered",
 						(settings, value) -> settings.memoryTurns = value))
+				.then(number("sentences", 1, 6, "Sentences a mob may speak",
+						(settings, value) -> settings.replySentences = value))
 				.then(decimal("temperature", 0.0, 2.0, "Temperature",
 						(settings, value) -> settings.llmTemperature = value))
 				.then(decimal("range", 2.0, 24.0, "Talking range",
@@ -391,6 +393,7 @@ public class Commands {
 			case "overhear" -> settings.overhear = on;
 			case "ambient" -> settings.ambient = on;
 			case "vision" -> settings.vision = on;
+			case "eager" -> settings.eager = on;
 			default -> {
 				return false;
 			}
@@ -442,7 +445,8 @@ public class Commands {
 				case "gossip" -> settings.gossip;
 				case "overhear" -> settings.overhear;
 				case "ambient" -> settings.ambient;
-				default -> settings.vision;
+				case "vision" -> settings.vision;
+				default -> settings.eager;
 			};
 			if (!on) {
 				off.add(name);

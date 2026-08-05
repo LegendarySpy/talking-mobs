@@ -13,7 +13,6 @@ public class Settings {
 	private static final String GLIMPSE_ENDPOINT = "http://127.0.0.1:11435";
 	private static final String LM_STUDIO = "lmstudio";
 	private static final String LM_STUDIO_ENDPOINT = "http://127.0.0.1:1234";
-	private static final String NO_REASONING = "none";
 	private static final String BUBBLE = "bubble";
 
 	public String speechProvider = GLIMPSE;
@@ -29,11 +28,15 @@ public class Settings {
 
 	public Map<String, String> apiKeys = new LinkedHashMap<>();
 
-	public int llmMaxTokens = 1024;
+	public int llmMaxTokens = 2048;
 
-	public String llmReasoningEffort = NO_REASONING;
+	public String llmReasoningEffort = "";
 
 	public double llmTemperature = 0.7;
+
+	public boolean eager = false;
+
+	public int replySentences = 2;
 
 	public boolean vision = false;
 
@@ -140,7 +143,15 @@ public class Settings {
 		settings.llmEndpoint = or(settings.llmEndpoint, LM_STUDIO_ENDPOINT);
 		settings.llmModel = or(settings.llmModel, "");
 		settings.llmApiKey = or(settings.llmApiKey, "");
-		settings.llmReasoningEffort = or(settings.llmReasoningEffort, NO_REASONING);
+		if (settings.llmMaxTokens == 1024) {
+			// A reasoning model can spend that much thinking and never get to speak.
+			settings.llmMaxTokens = 2048;
+		}
+		settings.llmReasoningEffort = or(settings.llmReasoningEffort, "");
+		if (settings.llmReasoningEffort.equals("none")) {
+			// Never a real API value, and LM Studio complains about it.
+			settings.llmReasoningEffort = "";
+		}
 		settings.output = or(settings.output, BUBBLE);
 		settings.speechProvider = known(settings.speechProvider, settings.speechEndpoint, true);
 		settings.llmProvider = known(settings.llmProvider, settings.llmEndpoint, false);
