@@ -59,9 +59,11 @@ I ran the mod's real prompt through everything I had loaded locally, scoring whe
 - **LFM2.5 1.2B** is quick and sometimes replies with a bare action and no words at all.
 - **LFM2.5 230M** repeats your own question back at you and leaks its instructions.
 
+All timings are on an M2 MacBook Pro, so scale them to whatever you have.
+
 Below about 1B the XML falls apart completely. And all of the small ones will occasionally answer "what AI model are you" honestly instead of staying a creeper, which I have not found a way to prompt out of them.
 
-For Glimpse, all the local models transcribe a short sentence in about a second, near enough identically. `parakeet_unified_en_int8` is the one I leave active. It is small, quick, and punctuates sensibly.
+For Glimpse, all the local models transcribe a short sentence in about a second, near enough identically. `parakeet_unified_en_int8` is the one I would recommend. It is small, quick, and punctuates sensibly.
 
 ## Commands
 
@@ -95,12 +97,12 @@ Before answering, a mob can spend a round looking something up. Only its final r
 - `<wares/>` its real trade offers, if it trades
 - `<see/>` a render from its own eyes, sent as an image
 
-They act in the same reply they speak in: `follow`, `stay`, `approach`, `flee`, `look`, `jump`, `emote`, `sit`, `stand`, `befriend`, `attack` by kind or by name tag, `name` themselves, `remember` where you are standing, and `goto` somewhere they have been told about.
+They act in the same reply they speak in: `follow`, `stay`, `approach`, `flee`, `look`, `jump`, `emote`, `sit`, `stand`, `befriend`, `attack` by kind or by name tag, `name` themselves, `remember` where you are standing, and `goto` somewhere they have been told about. Tell one that is attacking you to stop and it will actually break off, if you can persuade it.
 
 Beyond that:
 
 - **Memory per individual.** Keyed on entity UUID. That one wolf remembers you.
-- **Gossip.** What happens to a mob is left at the place it happened, and others bring it up later. Mobs within about 64 blocks also overhear what you say to someone else. Neither costs an extra model call.
+- **Gossip.** What happens to a mob is left at the place it happened, and others bring it up later. Anything within about 64 blocks overhears what you say to someone else, and may confront you about it or pass it on. Neither costs an extra model call.
 - **Events.** They know they were hit, healed, or fed, and if they were hit, by whom.
 - **Voices.** A mob speaks in its own ambient sound, pulled through a Mixin so variants and modded mobs are covered. If the accessor fails to apply, it falls back to a small table.
 - **Greetings.** Something that already knows you may speak first. Heavily rate limited, because every greeting is a paid reply.
