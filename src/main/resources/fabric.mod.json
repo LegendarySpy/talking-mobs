@@ -3,11 +3,17 @@
 	"id": "talkingmobs",
 	"version": "${version}",
 	"name": "Talking Mobs",
-	"description": "Hold a key and talk out loud to any mob. Speech is transcribed on-device by Glimpse; replies come from any OpenAI-compatible model you point it at.",
+	"description": "Talk out loud to mobs. On-device speech, your own LLM.",
 	"authors": [
 		"Garon"
 	],
 	"license": "MIT",
+	"icon": "assets/talkingmobs/icon.png",
+	"contact": {
+		"homepage": "https://github.com/LegendarySpy/talking-mobs",
+		"sources": "https://github.com/LegendarySpy/talking-mobs",
+		"issues": "https://github.com/LegendarySpy/talking-mobs/issues"
+	},
 	"environment": "client",
 	"entrypoints": {
 		"client": [
