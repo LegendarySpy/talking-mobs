@@ -1,4 +1,5 @@
 <div align="center">
+  <img src="src/main/resources/assets/talkingmobs/icon.png" width="96" alt="Talking Mobs" />
   <h1>Talking Mobs</h1>
   <p>Hold a key and talk out loud to anything alive in Minecraft.</p>
   <p>
