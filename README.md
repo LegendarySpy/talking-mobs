@@ -10,149 +10,118 @@
 
 ---
 
-Hold **V**, say something, let go. The mob you are looking at hears you and answers in a bubble above its head. It remembers you the next time, it can follow you or refuse to, and the village talks about you behind your back.
+Hold **V**, say something, let go. Whatever you are looking at hears you and answers in a bubble over its head. It remembers you next time. Tell a wolf to follow you and it might, or it might not. The village gossips about you either way.
 
-Your voice is transcribed on-device by [Glimpse](https://tryglimpse.cc), so the audio never leaves your machine. The reply comes from any OpenAI-compatible endpoint you point it at, local or hosted.
+Your voice gets transcribed on your own machine, and the reply comes from whatever model you point it at, which for most people means LM Studio running something small and local. Nothing is hosted, there is no account, and no key is needed unless you actually want to use a paid API.
 
-This is a tech demo. It exists to show what a dictation engine is good for once it stops being a text box.
+Client side only, so you can run it on a normal server without anyone else installing anything.
 
-## Requirements
+## What you need
 
-- Minecraft 26.2 with Fabric Loader 0.19.3+ and Fabric API
+- Minecraft 26.2, Fabric Loader 0.19.3 or newer, and Fabric API
 - Java 25
-- [Glimpse](https://tryglimpse.cc) with at least one on-device speech model installed. This is what does the listening, and nothing has to be running: the mod shells out to the `glimpse` CLI.
-- Somewhere to get replies from: LM Studio, Ollama, llama.cpp, or a hosted provider
+- Something to turn your voice into text: [Glimpse](https://tryglimpse.cc), or any OpenAI-compatible `/audio/transcriptions` endpoint
+- Something to write the replies: [LM Studio](https://lmstudio.ai), Ollama, llama.cpp, or a hosted provider
 
 macOS and Windows.
 
-## Setup
+## Setting it up
 
-Type `/tm` in game. That opens a settings screen: pick a provider, paste an endpoint or a key, step through the models the server actually offers, and press **Test**.
+Type `/tmob` in game. You get a screen with two halves, listening on top and replies underneath. Each takes a provider, an endpoint, and a model, and the arrow beside the model box steps through whatever that server actually has loaded. Press Test and it tells you what is broken.
 
-```
-Listening   [ Glimpse        ]   on this machine
-Endpoint    [ http://127.0.0.1:11435    ]
-API key     [ none needed               ]
-Model       [ whisper_large_v3_turbo  ] [>]
+Both halves default to something that needs no configuration. Listening goes to Glimpse, which runs on your machine and wants no endpoint and no key. Replies go to LM Studio on `127.0.0.1:1234`, which also wants no key. If you have both installed, the defaults are already right and you can close the screen.
 
-Replies     [ Groq           ]
-Endpoint    [ https://api.groq.com/openai/v1 ]
-API key     [ ****************          ]
-Model       [ qwen/qwen3.6-27b        ] [>]
+If you would rather type, `/tmob use lmstudio` and `/tmob use groq` do the same job, and run a real request afterwards to prove it worked. There is a bindable key for the settings screen under Controls too, though it sits under Miscellaneous rather than next to the push to talk key.
 
-[ Test ]                          [ Done ]
-```
+### The listening half
 
-The key field is masked as you type and is never filled in with the key you already have, so the real value is never drawn on screen. Leaving it blank keeps whatever is saved; its placeholder tells you where the current key comes from. There is a bindable key for the screen under Controls, if you would rather not type a command.
+**Glimpse** is a dictation app I write, which is why it is wired in properly here. The mod shells out to the `glimpse` CLI, so there is no server to start and no API to enable.
 
-If you prefer chat, one command does the same job:
+One caveat worth spelling out. The mod names a local model on every call, but while the Glimpse app is running the CLI transcribes with whatever model is active in the app and ignores what was asked for. So if you have Glimpse switched to remote speech, your audio goes to that service regardless of what the mod wanted. `/tmob test` checks for exactly this and warns you. Pick a local model in Glimpse and the check goes green.
 
-```
-/tm use groq
-```
+**Glimpse API** posts to `127.0.0.1:11435` instead, for when you already have `glimpse api start` running. That server takes an API key if you started it with one, so it gets an endpoint and a key box like any other.
 
-That points **replies** at Groq, takes the key from `GROQ_API_KEY` if it is set, and immediately runs a real round trip to prove it works.
+**Custom** is any OpenAI-compatible transcription endpoint, if you would rather send audio elsewhere.
 
-Listening stays with Glimpse, which is the point: your voice is transcribed on your own machine and the audio never leaves it.
+### The replies half
 
-There are two ways to reach it, and the default needs no setup at all:
+LM Studio, Ollama, and llama.cpp are local and need no key, so the settings screen hides the key box for them entirely. Groq, OpenAI, OpenRouter, Cerebras, Together, and Mistral all want one, read from the usual environment variable (`GROQ_API_KEY` and so on). If you type a key into the box instead it is masked as you type and never drawn back on screen, but it does get saved to `settings.json` in plain text, which the environment variable route avoids. There is an `x` beside the box to forget it again.
 
-| Listening | |
-| --- | --- |
-| **Glimpse** | shells out to the `glimpse` CLI. No server, no API to enable, no key. Around 180 ms for a short sentence. |
-| **Glimpse API** | posts to the local API on `127.0.0.1:11435`, for when you already have it running (`glimpse api start`). |
-| **Custom** | any OpenAI-compatible `/audio/transcriptions` endpoint, if you really want your voice leaving the machine. |
+When a provider rejects one of the optional parameters, the reply request drops it and retries, and remembers not to send it again until the game restarts. Mistral refusing `reasoning_effort` used to be a hard failure.
 
-The CLI path always names an on-device model explicitly, so it will not quietly fall through to a remote one just because that happens to be active in the app.
+## Which model to use
 
-Providers for replies: `lmstudio`, `ollama`, `llamacpp`, `groq`, `openai`, `openrouter`, `cerebras`, `together`, `mistral`, `custom`. Keys come from that provider's usual environment variable (`GROQ_API_KEY`, `OPENAI_API_KEY`, and so on), so a key need never be written to disk. Keys are never printed back to you, not even partially.
+I ran the mod's real prompt through everything I had loaded locally, scoring whether the mob actually spoke, stayed in character, kept it short, and used the right lookup before answering.
 
-### When it does not work
+- **LFM2.5 2.6B** is what I use. Around nine seconds a reply, fifteen at worst when it stops to look something up first. It keeps to one or two sentences reliably. Whether it remembers to use a lookup before answering is more like a coin flip, so a villager asked about its trades will sometimes just make something up.
+- **Gemma 4 12B** writes better lines and gets the lookups right every time, but averaged about a minute an exchange for me and once took a minute and a half. Too slow to hold a conversation with unless your GPU is better than mine.
+- **LFM2.5 1.2B** is quick and sometimes replies with a bare action and no words at all.
+- **LFM2.5 230M** repeats your own question back at you and leaks its instructions.
 
-Press **Test** on the settings screen, or run `/tm test`.
+Below about 1B the XML falls apart completely. And all of the small ones will occasionally answer "what AI model are you" honestly instead of staying a creeper, which I have not found a way to prompt out of them.
 
-Parameters a provider rejects are dropped and the request retried, so a model that does not accept `reasoning_effort` (Mistral, for one) stops being a hard failure and the mod remembers not to send it again.
-
-Every check names the actual cause rather than a status code. `nothing is listening at http://127.0.0.1:1234` is a different problem from `the API key was rejected`, and neither is `no such endpoint here; check the URL, and the model name`. The speech check transcribes a fraction of a second of silence, which exercises the real path instead of only asking whether the door opens.
+For Glimpse, all the local models transcribe a short sentence in about a second, near enough identically. `parakeet_unified_en_int8` is the one I leave active. It is small, quick, and punctuates sensibly.
 
 ## Commands
 
-`/talkingmobs`, or `/tm` for short. All client-side, so they need no permissions and work on servers that have never heard of this mod.
-
-| Command | |
-| --- | --- |
-| `/tm` | open the settings screen |
-| `/tm status` | what is configured right now, as text |
-| `/tm use <provider>` | point replies at a provider and test it |
-| `/tm test` | why it is not working |
-| `/tm models [chat\|speech]` | what this provider actually offers, fetched live |
-| `/tm say <words>` | talk without the microphone |
-| `/tm speech provider\|endpoint\|key\|model\|language` | the listening half |
-| `/tm llm provider\|endpoint\|key\|model` | the replying half |
-| `/tm set <knob> <value>` | tokens, steps, temperature, reasoning, vision-width, memory, range, output, bubble-seconds, bubble-range, ambient-cooldown |
-| `/tm feature <name> <true\|false>` | actions, events, surroundings, relationships, gossip, overhear, ambient, vision |
-| `/tm stats` | tokens spent this session, this world, and ever |
-| `/tm forget [all]` | make one creature, or everyone, forget you |
-
-Model names tab-complete from a live `/models` call against whatever you are pointed at.
-
-## What the mobs can do
-
-They are agents, not chatbots. Before answering, a creature may spend a round looking something up, and only its final reply is ever spoken:
+`/talkingmobs`, or `/tmob` for short. Not `/tm`, which vanilla already uses for team chat. All client side, so they need no permissions and work on servers that have never heard of this mod.
 
 | | |
 | --- | --- |
-| `<scan/>` | take stock of who is standing about |
-| `<inspect>who</inspect>` | look closer at one particular creature |
-| `<recall>subject</recall>` | think back further than its recent memory |
-| `<listen/>` | what has been going around lately |
-| `<wares/>` | its real trade offers, if it trades |
-| `<see/>` | a render from its own eyes, sent as an image |
+| `/tmob` | the settings screen |
+| `/tmob status` | what is configured right now |
+| `/tmob use <provider>` | point replies somewhere and test it |
+| `/tmob test` | why it is not working |
+| `/tmob models [chat\|speech]` | what this provider offers, fetched live |
+| `/tmob say <words>` | talk without the microphone |
+| `/tmob speech provider\|endpoint\|key\|model\|language` | the listening half |
+| `/tmob llm provider\|endpoint\|key\|model` | the replying half |
+| `/tmob set <knob> <value>` | tokens, steps, temperature, reasoning, vision-width, memory, range, output, bubble-seconds, bubble-range, ambient-cooldown |
+| `/tmob feature <name> <true\|false>` | actions, events, surroundings, relationships, gossip, overhear, ambient, vision |
+| `/tmob stats` | tokens spent this session, this world, and ever |
+| `/tmob forget [all]` | make one creature, or everyone, forget you |
 
-And they act in the same breath they speak: `follow`, `stay`, `approach`, `flee`, `look`, `jump`, `emote`, `sit`, `stand`, `befriend`, `attack` (by kind or by name tag), `name` themselves, `remember` a place you are standing in, and `goto` a place they have been told about.
+Model names tab-complete from a live model list: a `/models` call for chat, and whatever Glimpse reports installed for speech.
+
+## What the mobs can actually do
+
+Before answering, a mob can spend a round looking something up. Only its final reply gets spoken:
+
+- `<scan/>` who is standing about
+- `<inspect>who</inspect>` a closer look at one creature
+- `<recall>subject</recall>` further back than its recent memory
+- `<listen/>` what has been going around
+- `<wares/>` its real trade offers, if it trades
+- `<see/>` a render from its own eyes, sent as an image
+
+They act in the same reply they speak in: `follow`, `stay`, `approach`, `flee`, `look`, `jump`, `emote`, `sit`, `stand`, `befriend`, `attack` by kind or by name tag, `name` themselves, `remember` where you are standing, and `goto` somewhere they have been told about.
 
 Beyond that:
 
-- **Memory per individual.** Keyed on entity UUID, so it is that specific wolf that remembers you, not wolves generally.
-- **Gossip.** What happens to one creature is left at the place it happened, and others nearby repeat it later. Nearby mobs also overhear what you say to someone else. Both cost zero extra model calls.
-- **Event awareness.** They know they were hit, healed, or fed, and by whom.
-- **A voice.** A mob sounds like itself when it speaks. The sound is taken from the game's own ambient sound for that creature, through a Mixin, so per-variant and modded mobs are covered; if that accessor ever fails to apply it falls back to a small table rather than losing the reply.
-- **Unprompted greetings.** Someone who already knows you may speak first, heavily rate limited because every greeting is a paid reply.
+- **Memory per individual.** Keyed on entity UUID. That one wolf remembers you.
+- **Gossip.** What happens to a mob is left at the place it happened, and others bring it up later. Mobs within about 64 blocks also overhear what you say to someone else. Neither costs an extra model call.
+- **Events.** They know they were hit, healed, or fed, and if they were hit, by whom.
+- **Voices.** A mob speaks in its own ambient sound, pulled through a Mixin so variants and modded mobs are covered. If the accessor fails to apply, it falls back to a small table.
+- **Greetings.** Something that already knows you may speak first. Heavily rate limited, because every greeting is a paid reply.
 
-Carrying out orders needs a world this client is hosting, since moving a mob is the server's business. Everything else works anywhere.
+Giving orders needs a world your client is hosting, since moving a mob is the server's job. Everything else works anywhere.
 
 ## What it costs
 
-Every feature is a switch, and each one turned off keeps a section out of the prompt:
+Every feature is a switch, and turning one off keeps its section out of the prompt:
 
 ```
-/tm feature gossip false
-/tm set steps 1
+/tmob feature gossip false
+/tmob set steps 1
 ```
 
-`/tm stats` breaks down tokens by session, by world, and across every world, which is the number that matters on a metered endpoint. A quiet reply runs a few hundred prompt tokens; leaving lookups and vision on can take it past nine hundred. Vision is off by default and is only paid for on the turns a creature actually chooses to look.
+A quiet reply is a few hundred prompt tokens. With the lookups and everything else on it runs about 1,200. Vision is off by default and only costs anything on the turns a mob chooses to look. `/tmob stats` breaks the total down by session, by world, and across every world, which is the number that matters on a metered endpoint.
 
-## How it is put together
-
-Client-only. Fabric, Mojang official mappings, Java 25.
-
-```
-net/         one HTTP client, provider presets, diagnostics, speech, model catalog
-llm/         the agent loop, the XML dialogue protocol, prompts, token ledger
-entity/      what a mob knows about itself, its memory, gossip, places, actions
-render/      the speech bubble, the point-of-view camera, mob voices
-audio/       push-to-talk capture
-```
-
-Replies are loose XML rather than native tool calls, because a 1.2b model running on your own machine cannot do reliable function calling, and tool-call deltas fight against streaming the words into the bubble as they arrive.
+Replies are loose XML rather than native tool calls. A 1B model on your own machine cannot do reliable function calling, and tool-call deltas fight with streaming the words into the bubble as they arrive.
 
 ## Building
 
-```
-./gradlew build
-```
-
-The jar lands in `build/libs/`. Gradle provisions Java 25 itself if you do not have it.
+See [BUILDING.md](BUILDING.md). Short version: `./gradlew build`, and Gradle fetches Java 25 itself if you do not have it.
 
 ## License
 
