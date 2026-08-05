@@ -219,7 +219,8 @@ public class TalkingMobs implements ClientModInitializer {
 			busy = false;
 			Bubble.clear();
 		}
-		if (ticks % 10 == 0) {
+		// Often enough to keep beating a villager's brain to the walk target.
+		if (ticks % 2 == 0) {
 			MobActions.tick(client);
 		}
 		if (config.events && ticks % 4 == 0) {
@@ -396,7 +397,7 @@ public class TalkingMobs implements ClientModInitializer {
 		try {
 			boolean canSense = config.agentSteps > 1;
 			PromptBuilder.Abilities can = new PromptBuilder.Abilities(config.vision && canSense,
-					canSense, opening.canAct(), opening.canTrade());
+					canSense, opening.canAct(), opening.canTrade(), config.eager);
 			String prompt = PromptBuilder.system(context, can, places.names());
 			var conversation = LlmClient.messages(prompt, memory.history(context.uuid), heard, null);
 
@@ -404,7 +405,7 @@ public class TalkingMobs implements ClientModInitializer {
 					senses(client, speaking, context),
 					partial -> {
 						if (config.showsBubble()) {
-							Bubble.stream(Dialogue.streaming(partial));
+							Bubble.stream(Dialogue.clip(Dialogue.streaming(partial), config.replySentences));
 						}
 					});
 
@@ -481,7 +482,8 @@ public class TalkingMobs implements ClientModInitializer {
 		AMBIENT_SEEN.put(opening.entity().getUUID(), spokeAt);
 
 		MobActions.perform(client, opening.entity(), acts);
-		String spoken = Dialogue.withoutSelfName(reply, opening.displayName());
+		String spoken = Dialogue.clip(
+				Dialogue.withoutSelfName(reply, opening.displayName()), config.replySentences);
 		if (spoken.isBlank()) {
 			Bubble.clear();
 			return;

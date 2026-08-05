@@ -16,6 +16,8 @@ import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.GoalSelector;
+import net.minecraft.world.entity.ai.behavior.EntityTracker;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
@@ -43,6 +45,7 @@ public class MobActions {
 	private static final long GRUDGE_MILLIS = 30_000;
 	private static final Map<UUID, Long> TRUCE = new ConcurrentHashMap<>();
 	private static final long TRUCE_MILLIS = 120_000;
+	private static final long ABANDON_MILLIS = 300_000;
 
 	private record Grudge(UUID victim, long until) {
 	}
@@ -212,6 +215,47 @@ public class MobActions {
 		holdOffTargeting(mob, false);
 	}
 
+	// Wandering goals take the move flag back next tick, and a villager walks
+	// wherever its brain says, so hold the flag off and set the walk target too.
+	private static void driveToward(Mob mob, Player player) {
+		if (mob instanceof TamableAnimal tamable) {
+			tamable.setInSittingPose(false);
+		}
+		mob.getGoalSelector().disableControlFlag(Goal.Flag.MOVE);
+		remember(mob, MemoryModuleType.WALK_TARGET, new WalkTarget(player, (float) SPEED, 2));
+		remember(mob, MemoryModuleType.LOOK_TARGET, new EntityTracker(player, true));
+		mob.getNavigation().moveTo(player, SPEED);
+		mob.lookAt(player, 30f, 30f);
+	}
+
+	private static void walkTo(Mob mob, double x, double y, double z) {
+		mob.getGoalSelector().disableControlFlag(Goal.Flag.MOVE);
+		remember(mob, MemoryModuleType.WALK_TARGET,
+				new WalkTarget(new Vec3(x, y, z), (float) SPEED, 2));
+		mob.getNavigation().moveTo(x, y, z, SPEED);
+	}
+
+	private static void releaseMovement(Mob mob) {
+		mob.getGoalSelector().enableControlFlag(Goal.Flag.MOVE);
+		forget(mob, MemoryModuleType.WALK_TARGET);
+	}
+
+	private static <U> void remember(Mob mob, MemoryModuleType<U> type, U value) {
+		try {
+			mob.getBrain().setMemory(type, value);
+		} catch (Throwable err) {
+			// this kind of mob keeps no such memory
+		}
+	}
+
+	private static void forget(Mob mob, MemoryModuleType<?> type) {
+		try {
+			mob.getBrain().eraseMemory(type);
+		} catch (Throwable err) {
+			// as above
+		}
+	}
+
 	private static void tickTruces(Minecraft client, Map<UUID, Entity> present) {
 		if (TRUCE.isEmpty()) {
 			return;
@@ -243,14 +287,9 @@ public class MobActions {
 
 	private static void run(Dialogue.Act act, Mob mob, Player player, ServerLevel level) {
 		switch (act.verb()) {
-			case "follow", "approach" -> {
-				if (mob instanceof TamableAnimal tamable) {
-					tamable.setInSittingPose(false);
-				}
-				mob.getNavigation().moveTo(player, SPEED);
-				mob.lookAt(player, 30f, 30f);
-			}
+			case "follow", "approach" -> driveToward(mob, player);
 			case "stay" -> {
+				releaseMovement(mob);
 				mob.getNavigation().stop();
 				callOff(mob);
 			}
@@ -271,7 +310,7 @@ public class MobActions {
 					}
 					ERRANDS.put(mob.getUUID(), place);
 					FOLLOWING.remove(mob.getUUID());
-					mob.getNavigation().moveTo(place.x, place.y, place.z, SPEED);
+					walkTo(mob, place.x, place.y, place.z);
 				}
 			}
 			case "jump" -> mob.getJumpControl().jump();
@@ -302,6 +341,7 @@ public class MobActions {
 				}
 			}
 			case "sit" -> {
+				releaseMovement(mob);
 				mob.getNavigation().stop();
 				callOff(mob);
 				if (mob instanceof TamableAnimal tamable) {
@@ -400,18 +440,28 @@ public class MobActions {
 			return;
 		}
 		long now = System.currentTimeMillis();
-		FOLLOWING.entrySet().removeIf(entry -> entry.getValue() < now);
-
-		for (UUID uuid : FOLLOWING.keySet()) {
-			Entity entity = present.get(uuid);
+		for (Map.Entry<UUID, Long> entry : FOLLOWING.entrySet()) {
+			Entity entity = present.get(entry.getKey());
+			boolean over = entry.getValue() < now;
 			if (entity == null) {
+				// Cannot hand the move flag back to a mob that is not here. Keep the
+				// entry so a mob that wanders back gets released rather than frozen.
+				if (now - entry.getValue() > ABANDON_MILLIS) {
+					FOLLOWING.remove(entry.getKey());
+				}
 				continue;
 			}
+			if (over) {
+				FOLLOWING.remove(entry.getKey());
+			}
 			onServer(client, entity, (mob, player, level) -> {
-				if (mob.distanceTo(player) > 3.5) {
-					mob.getNavigation().moveTo(player, SPEED);
+				if (over) {
+					releaseMovement(mob);
+				} else if (mob.distanceTo(player) > 2.5) {
+					driveToward(mob, player);
+				} else {
+					mob.lookAt(player, 30f, 30f);
 				}
-				mob.lookAt(player, 30f, 30f);
 			});
 		}
 	}
@@ -446,6 +496,7 @@ public class MobActions {
 			double dz = entity.getZ() - place.z;
 			if (dx * dx + dz * dz < 9.0) {
 				ERRANDS.remove(errand.getKey());
+				onServer(client, entity, (mob, player, level) -> releaseMovement(mob));
 				continue;
 			}
 			onServer(client, entity, (mob, player, level) ->
