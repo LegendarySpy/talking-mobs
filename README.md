@@ -83,7 +83,7 @@ Before answering, a mob can spend a round looking something up. Then it may spea
 - `<wares/>` its real trade offers, if it trades
 - `<see/>` a render from its own eyes, sent as an image
 
-They act in the same reply they speak in: `follow`, `stay`, `approach`, `flee`, `look`, `jump`, `emote`, `sit`, `stand`, `befriend`, `attack` by kind or by name tag, `name` themselves, `remember` where you are standing, and `goto` somewhere they know. Tell one that is attacking you to stop and it will break off, if you can persuade it.
+They act in the same reply they speak in: `follow`, `stay`, `approach`, `flee`, `look`, `jump`, `emote`, `sit`, `stand`, `befriend`, `attack` by kind or by name tag, `name` themselves, `mark` the spot you are standing on, and `goto` somewhere they know. Tell one that is attacking you to stop and it will break off, if you can persuade it.
 
 - **Memory per individual.** That one wolf remembers you, not wolves.
 - **Gossip.** Anything within about 64 blocks overhears what you say to someone else, and may confront you about it or pass it on.

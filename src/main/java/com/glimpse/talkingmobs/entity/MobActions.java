@@ -349,7 +349,7 @@ public class MobActions {
 				mob.getNavigation().moveTo(target.x, target.y, target.z, SPEED * 1.3);
 			}
 			case "look" -> mob.lookAt(player, 60f, 60f);
-			case "remember" -> TalkingMobs.places.remember(act.value(),
+			case "mark" -> TalkingMobs.places.remember(act.value(),
 					player.getX(), player.getY(), player.getZ());
 			case "goto" -> {
 				PlaceStore.Place place = TalkingMobs.places.find(act.value());

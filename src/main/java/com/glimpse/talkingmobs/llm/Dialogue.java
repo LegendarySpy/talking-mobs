@@ -18,10 +18,11 @@ public class Dialogue {
 			"wait", "stay",
 			"come", "approach",
 			"leave", "flee",
-			"listen_to", "listen");
+			"listen_to", "listen",
+			"remember", "mark");
 
 	public static final String VERBS =
-			"follow|stay|approach|flee|look|emote|name|attack|sit|stand|jump|befriend|goto|remember"
+			"follow|stay|approach|flee|look|emote|name|attack|sit|stand|jump|befriend|goto|remember|mark"
 					+ "|see|scan|recall|listen|inspect|wares|places"
 					+ "|stop|halt|cease|calm|wait|come|leave";
 
@@ -44,7 +45,7 @@ public class Dialogue {
 	private static final Pattern ANY_TAG = Pattern.compile("<[^>]*>");
 	private static final Pattern PARTIAL_TAG = Pattern.compile("<[^>]*$");
 
-	private static final String CARRIES_VALUE = "emote|name|attack|recall|inspect|remember|goto";
+	private static final String CARRIES_VALUE = "emote|name|attack|recall|inspect|remember|mark|goto";
 
 	// These hold a value. Close one sloppily and "<emote>surprised happy" gets spoken.
 	private static final Pattern VALUE_ELEMENT = Pattern.compile(

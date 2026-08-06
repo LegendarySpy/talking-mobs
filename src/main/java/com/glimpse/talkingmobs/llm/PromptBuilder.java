@@ -41,7 +41,8 @@ public class PromptBuilder {
 			return;
 		}
 		prompt.append("\n\nOne last thing: if you agree to do something in this reply, the tag ")
-				.append("that does it must be in this reply too. Words alone move nothing.");
+				.append("that does it must be in this reply too. Words alone move nothing. If they ")
+				.append("name the place you are standing, that means <mark> it.");
 		if (knownPlaces != null && !knownPlaces.isEmpty()) {
 			prompt.append(" And if they ask you to go somewhere, write <places/> on its own ")
 					.append("first, and wait to see what you know before naming anywhere.");
@@ -143,7 +144,9 @@ public class PromptBuilder {
 				.append("<attack/> alone means whatever monster is closest\n");
 		prompt.append("<sit/> <stand/> if you are a tamed creature\n");
 		prompt.append("<befriend/> only if you truly choose to belong to them\n");
-		prompt.append("<remember>a name</remember> fix where they stand in your mind by that name\n");
+		prompt.append("<mark>a name</mark> when they give this spot a name, such as ")
+				.append("\"this is our cottage\", mark where you stand under that name so you ")
+				.append("can walk back to it later\n");
 		if (knownPlaces != null && !knownPlaces.isEmpty()) {
 			prompt.append("<goto>a name</goto> set off for one of the places you know: ")
 					.append(String.join(", ", knownPlaces))
