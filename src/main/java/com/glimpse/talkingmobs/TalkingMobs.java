@@ -24,6 +24,7 @@ import com.glimpse.talkingmobs.render.BubbleRenderer;
 import com.glimpse.talkingmobs.render.PovCamera;
 import com.glimpse.talkingmobs.render.Voice;
 import com.glimpse.talkingmobs.ui.SettingsScreen;
+import com.glimpse.talkingmobs.util.Trace;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -102,6 +103,8 @@ public class TalkingMobs implements ClientModInitializer {
 		ledger = TokenLedger.load(state.resolve("tokens.json"));
 		gossip = GossipStore.load(state.resolve("gossip.json"));
 		places = PlaceStore.load(state.resolve("places.json"));
+		Trace.to(state.resolve("trace.log"));
+		Trace.enabled(config.trace);
 
 		talkKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.talkingmobs.talk",
@@ -188,6 +191,7 @@ public class TalkingMobs implements ClientModInitializer {
 
 	public static void saveConfig() {
 		config.save(configFile);
+		Trace.enabled(config.trace);
 		configStamp = stampOf(configFile);
 	}
 
@@ -196,6 +200,7 @@ public class TalkingMobs implements ClientModInitializer {
 		if (stamp != configStamp) {
 			configStamp = stamp;
 			config = Settings.load(configFile);
+			Trace.enabled(config.trace);
 			LOG.info("Talking Mobs reloaded its settings from disk");
 		}
 	}
@@ -399,6 +404,13 @@ public class TalkingMobs implements ClientModInitializer {
 			PromptBuilder.Abilities can = new PromptBuilder.Abilities(config.vision && canSense,
 					canSense, opening.canAct(), opening.canTrade());
 			String prompt = PromptBuilder.system(context, can, places.names());
+			long began = System.currentTimeMillis();
+			Trace.say("");
+			Trace.say((unprompted ? "unprompted " : "") + context.typeName + " \""
+					+ opening.displayName() + "\" can act=" + opening.canAct()
+					+ " trade=" + opening.canTrade() + " steps=" + config.agentSteps);
+			Trace.say("heard", heard);
+			Trace.say("doing", context.facts.get("what you are doing"));
 			var conversation = LlmClient.messages(prompt, memory.history(context.uuid), heard, null);
 
 			AgentLoop.Outcome outcome = AgentLoop.run(config, conversation,
@@ -410,6 +422,9 @@ public class TalkingMobs implements ClientModInitializer {
 					});
 
 			ledger.record(worldId(client), outcome.promptTokens(), outcome.completionTokens());
+			Trace.say("spoke after " + (System.currentTimeMillis() - began) + " ms, "
+					+ outcome.promptTokens() + " in / " + outcome.completionTokens() + " out");
+			Trace.say("said", outcome.speech());
 			String reply = outcome.speech();
 
 			if (!reply.isBlank()) {
@@ -421,6 +436,7 @@ public class TalkingMobs implements ClientModInitializer {
 			}
 			client.execute(() -> deliver(client, opening, reply));
 		} catch (SpeechClient.SpeechException | LlmClient.LlmException err) {
+			Trace.say("failed", err.getMessage());
 			client.execute(() -> {
 				Bubble.clear();
 				if (!unprompted) {
@@ -428,6 +444,7 @@ public class TalkingMobs implements ClientModInitializer {
 				}
 			});
 		} catch (Exception err) {
+			Trace.say("broke", String.valueOf(err));
 			LOG.error("Talking Mobs failed", err);
 			client.execute(Bubble::clear);
 		} finally {

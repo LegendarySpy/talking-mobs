@@ -9,6 +9,7 @@ import com.glimpse.talkingmobs.net.GlimpseCli;
 import com.glimpse.talkingmobs.net.Http;
 import com.glimpse.talkingmobs.net.ModelCatalog;
 import com.glimpse.talkingmobs.net.Providers;
+import com.glimpse.talkingmobs.util.Trace;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
@@ -40,7 +41,7 @@ public class Commands {
 	private static final List<String> OUTPUTS = List.of("bubble", "chat", "both");
 	private static final List<String> EFFORTS = List.of("low", "medium", "high", "default");
 	private static final List<String> FEATURES = List.of("actions", "events", "surroundings",
-			"relationships", "gossip", "overhear", "ambient", "vision");
+			"relationships", "gossip", "overhear", "ambient", "vision", "trace");
 
 	public static void register() {
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> build(dispatcher));
@@ -393,6 +394,7 @@ public class Commands {
 			case "overhear" -> settings.overhear = on;
 			case "ambient" -> settings.ambient = on;
 			case "vision" -> settings.vision = on;
+			case "trace" -> settings.trace = on;
 			default -> {
 				return false;
 			}
@@ -427,6 +429,9 @@ public class Commands {
 						? "model default" : settings.llmReasoningEffort));
 		feedback(context, "  Known by " + TalkingMobs.memory.knownEntities() + " creatures, "
 				+ TalkingMobs.gossip.size() + " rumours going around");
+		if (settings.trace && Trace.where() != null) {
+			feedback(context, "  Writing a trace to " + Trace.where());
+		}
 		feedback(context, "  Places: " + (TalkingMobs.places.names().isEmpty()
 				? "none named yet" : String.join(", ", TalkingMobs.places.names())));
 		return 1;
@@ -444,7 +449,8 @@ public class Commands {
 				case "gossip" -> settings.gossip;
 				case "overhear" -> settings.overhear;
 				case "ambient" -> settings.ambient;
-				default -> settings.vision;
+				case "vision" -> settings.vision;
+				default -> settings.trace;
 			};
 			if (!on) {
 				off.add(name);

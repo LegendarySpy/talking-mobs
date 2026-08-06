@@ -1,6 +1,7 @@
 package com.glimpse.talkingmobs.llm;
 
 import com.glimpse.talkingmobs.config.Settings;
+import com.glimpse.talkingmobs.util.Trace;
 import com.google.gson.JsonArray;
 
 import java.util.ArrayList;
@@ -46,6 +47,7 @@ public class AgentLoop {
 			promptTokens += completion.promptTokens();
 			completionTokens += completion.completionTokens();
 
+			Trace.say("step " + step + " raw", completion.text());
 			Dialogue.Reply reply = Dialogue.parse(completion.text());
 			List<Dialogue.Act> lookups = new ArrayList<>();
 			List<Dialogue.Act> actions = new ArrayList<>();
@@ -60,6 +62,9 @@ public class AgentLoop {
 			if (lookups.isEmpty() || last) {
 				// This is the answer, so carry out what it decided and see how it went.
 				String went = actions.isEmpty() ? "" : tools.act(actions);
+				if (!actions.isEmpty()) {
+					Trace.say("did " + actions + (went.isBlank() ? "" : " -> " + went));
+				}
 				if (went.isBlank() || last) {
 					return new Outcome(reply.speech(), actions, promptTokens, completionTokens);
 				}
@@ -101,6 +106,7 @@ public class AgentLoop {
 					}
 				}
 			}
+			Trace.say("looked up " + lookups + ", found", found.toString());
 			found.append(askedPlaces
 					? "Now either <goto> one of those, spelled exactly as it is written above, "
 							+ "or tell them plainly that you know nowhere like the place they "

@@ -66,7 +66,7 @@ For Glimpse, any local model transcribes a short sentence in about a second. `pa
 | `/tmob speech provider\|endpoint\|key\|model\|language` | the listening half |
 | `/tmob llm provider\|endpoint\|key\|model` | the replying half |
 | `/tmob set <knob> <value>` | tokens, steps, temperature, sentences, memory, range, bubble timings |
-| `/tmob feature <name> <true\|false>` | actions, events, surroundings, relationships, gossip, overhear, ambient, vision |
+| `/tmob feature <name> <true\|false>` | actions, events, surroundings, relationships, gossip, overhear, ambient, vision, trace |
 | `/tmob stats` | tokens spent this session, this world, and ever |
 | `/tmob forget [all]` | make one creature, or everyone, forget you |
 
@@ -92,6 +92,14 @@ They act in the same reply they speak in: `follow`, `stay`, `approach`, `flee`, 
 - **Greetings.** Something that already knows you may speak first, heavily rate limited.
 
 Giving orders needs a world you are hosting, singleplayer or open to LAN. On someone else's server mobs still talk, they just do not move.
+
+## When something looks wrong
+
+```
+/tmob feature trace true
+```
+
+That writes what each mob heard, what it decided, which lookups it ran and whether its actions worked to `config/talkingmobs/trace.log`. `/tmob status` prints the path. It is off by default because it records everything you say out loud.
 
 ## What it costs
 

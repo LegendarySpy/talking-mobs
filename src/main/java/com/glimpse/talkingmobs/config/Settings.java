@@ -36,6 +36,8 @@ public class Settings {
 
 	public int replySentences = 2;
 
+	public boolean trace = false;
+
 	public boolean vision = false;
 
 	public int visionWidth = 768;
