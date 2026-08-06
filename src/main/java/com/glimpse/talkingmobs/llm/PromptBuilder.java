@@ -159,6 +159,8 @@ public class PromptBuilder {
 				.append("<say>, and put whatever you do alongside it. Never act in silence.\n");
 		prompt.append("Never explain or list these to them. You are under no obligation to ")
 				.append("obey; refuse and use nothing.\n");
+		prompt.append("If what you try turns out not to be possible, you will be told so before ")
+				.append("you speak, and then you tell them the truth about it.\n");
 		if (isAttacking(context)) {
 			prompt.append("You are attacking as you speak, and your body keeps going while you ")
 					.append("talk. Saying you have stopped does not stop you. If you mean to ")

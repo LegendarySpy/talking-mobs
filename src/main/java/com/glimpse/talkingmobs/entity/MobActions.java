@@ -148,9 +148,9 @@ public class MobActions {
 		return stack.getCount() + " " + stack.getHoverName().getString();
 	}
 
-	public static void perform(Minecraft client, Entity clientEntity, List<Dialogue.Act> acts) {
+	public static String perform(Minecraft client, Entity clientEntity, List<Dialogue.Act> acts) {
 		if (acts.isEmpty() || !available(client)) {
-			return;
+			return "";
 		}
 		UUID uuid = clientEntity.getUUID();
 
@@ -180,11 +180,21 @@ public class MobActions {
 				}
 			}
 		}
-		onServer(client, clientEntity, (mob, player, level) -> {
+		// The mob finds out whether what it tried actually happened, so it can put
+		// that right in the same breath instead of announcing something untrue.
+		CompletableFuture<String> report = new CompletableFuture<>();
+		client.execute(() -> onServer(client, clientEntity, (mob, player, level) -> {
+			StringBuilder note = new StringBuilder();
 			for (Dialogue.Act act : acts) {
-				run(act, mob, player, level);
+				run(act, mob, player, level, note);
 			}
-		});
+			report.complete(note.toString().trim());
+		}));
+		try {
+			return report.get(1, TimeUnit.SECONDS);
+		} catch (Exception err) {
+			return "";
+		}
 	}
 
 	// Clearing the target achieves nothing on its own: the targeting goals just pick
@@ -320,7 +330,8 @@ public class MobActions {
 		}
 	}
 
-	private static void run(Dialogue.Act act, Mob mob, Player player, ServerLevel level) {
+	private static void run(Dialogue.Act act, Mob mob, Player player, ServerLevel level,
+			StringBuilder note) {
 		switch (act.verb()) {
 			case "follow", "approach" -> driveToward(mob, player);
 			case "stay" -> {
@@ -346,6 +357,8 @@ public class MobActions {
 					// Nowhere by that name. Following was already dropped, so give the
 					// mob its legs back rather than leaving it standing still.
 					releaseMovement(mob);
+					note.append("You know nowhere called \"").append(act.value())
+							.append("\", and have not moved. ");
 				} else {
 					if (mob instanceof TamableAnimal tamable) {
 						tamable.setInSittingPose(false);
@@ -354,6 +367,8 @@ public class MobActions {
 					ERRAND_UNTIL.put(mob.getUUID(), System.currentTimeMillis() + ERRAND_MILLIS);
 					FOLLOWING.remove(mob.getUUID());
 					walkTo(mob, place.x, place.y, place.z);
+					note.append("You set off, ")
+							.append(PlaceStore.wayTo(place, mob.getX(), mob.getZ())).append(". ");
 				}
 			}
 			case "jump" -> mob.getJumpControl().jump();
@@ -371,6 +386,9 @@ public class MobActions {
 				LivingEntity victim = act.value().isBlank()
 						? nearestEnemy(mob, level).orElse(null)
 						: namedNearby(act.value(), mob, level);
+				if (victim == null) {
+					note.append("You cannot see anyone like that nearby. ");
+				}
 				if (victim != null) {
 					mob.setTarget(victim);
 					GRUDGES.put(mob.getUUID(),

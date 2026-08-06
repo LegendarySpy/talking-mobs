@@ -22,6 +22,8 @@ public class AgentLoop {
 		String wares();
 
 		String places();
+
+		String act(List<Dialogue.Act> actions);
 	}
 
 	public record Outcome(String speech, List<Dialogue.Act> actions,
@@ -56,7 +58,16 @@ public class AgentLoop {
 			}
 
 			if (lookups.isEmpty() || last) {
-				return new Outcome(reply.speech(), actions, promptTokens, completionTokens);
+				// This is the answer, so carry out what it decided and see how it went.
+				String went = actions.isEmpty() ? "" : tools.act(actions);
+				if (went.isBlank() || last) {
+					return new Outcome(reply.speech(), actions, promptTokens, completionTokens);
+				}
+				LlmClient.addAssistant(conversation, completion.text());
+				LlmClient.addToolResult(conversation, went
+						+ "Tell them the truth about that now, in one short line.", null);
+				onPartial.accept("");
+				continue;
 			}
 
 			LlmClient.addAssistant(conversation, completion.text());

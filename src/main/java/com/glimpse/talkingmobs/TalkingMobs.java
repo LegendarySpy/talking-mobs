@@ -411,7 +411,6 @@ public class TalkingMobs implements ClientModInitializer {
 
 			ledger.record(worldId(client), outcome.promptTokens(), outcome.completionTokens());
 			String reply = outcome.speech();
-			List<Dialogue.Act> acts = outcome.actions();
 
 			if (!reply.isBlank()) {
 				memory.record(context.uuid, heard, reply, config.memoryTurns);
@@ -420,7 +419,7 @@ public class TalkingMobs implements ClientModInitializer {
 				gossip.overheard(context.uuid, context.typeName, heard,
 						speaking.getX(), speaking.getY(), speaking.getZ());
 			}
-			client.execute(() -> deliver(client, opening, reply, acts));
+			client.execute(() -> deliver(client, opening, reply));
 		} catch (SpeechClient.SpeechException | LlmClient.LlmException err) {
 			client.execute(() -> {
 				Bubble.clear();
@@ -476,17 +475,20 @@ public class TalkingMobs implements ClientModInitializer {
 			public String places() {
 				return TalkingMobs.places.describe(speaking.getX(), speaking.getZ());
 			}
+
+			@Override
+			public String act(List<Dialogue.Act> actions) {
+				return MobActions.perform(client, speaking, actions);
+			}
 		};
 	}
 
-	private static void deliver(Minecraft client, Opening opening, String reply,
-			List<Dialogue.Act> acts) {
+	private static void deliver(Minecraft client, Opening opening, String reply) {
 		// Any reply restarts the clock, or a mob greets you the second you stop talking.
 		long spokeAt = System.currentTimeMillis();
 		lastAmbient = spokeAt;
 		AMBIENT_SEEN.put(opening.entity().getUUID(), spokeAt);
 
-		MobActions.perform(client, opening.entity(), acts);
 		String spoken = Dialogue.clip(
 				Dialogue.withoutSelfName(reply, opening.displayName()), config.replySentences);
 		if (spoken.isBlank()) {

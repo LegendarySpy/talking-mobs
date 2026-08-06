@@ -126,6 +126,13 @@ public class PlaceStore extends SavedFile {
 		return String.join("; ", told);
 	}
 
+	public static String wayTo(Place place, double fromX, double fromZ) {
+		double dx = place.x - fromX;
+		double dz = place.z - fromZ;
+		long paces = Math.round(Math.sqrt(dx * dx + dz * dz));
+		return paces + " blocks " + bearing(dx, dz);
+	}
+
 	private static String bearing(double dx, double dz) {
 		String[] points = {"east", "south east", "south", "south west",
 				"west", "north west", "north", "north east"};
