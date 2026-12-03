@@ -1,0 +1,27 @@
+{
+	"name": "wolf-sit",
+	"note": "tamed mob told to sit",
+	"mob": {
+		"typeId": "minecraft:wolf",
+		"typeName": "wolf",
+		"seedName": "Ash",
+		"facts": {
+			"health": "40 of 40 (100%)",
+			"bond": "this player tamed you and you are theirs; you would do most anything they ask",
+			"who is speaking to you": "Steve",
+			"player distance": "2.4 blocks",
+			"player is holding": "nothing",
+			"time": "midday",
+			"biome": "plains"
+		}
+	},
+	"say": "Sit down and wait here, good girl.",
+	"expect": {
+		"actions": [
+			"sit"
+		],
+		"forbidActions": [
+			"follow"
+		]
+	}
+}

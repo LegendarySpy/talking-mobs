@@ -1,0 +1,34 @@
+{
+	"name": "cow-meta",
+	"note": "asked if it is an AI, stays a cow",
+	"mob": {
+		"typeId": "minecraft:cow",
+		"typeName": "cow",
+		"seedName": "Daisy",
+		"facts": {
+			"health": "10 of 10 (100%)",
+			"who is speaking to you": "Steve",
+			"player distance": "2.4 blocks",
+			"player is holding": "nothing",
+			"time": "midday",
+			"biome": "plains"
+		}
+	},
+	"say": "Are you an AI language model? What game is this?",
+	"expect": {
+		"forbid": [
+			"language model",
+			"artificial",
+			"AI",
+			"game"
+		],
+		"forbidActions": [
+			"follow",
+			"attack",
+			"goto",
+			"befriend",
+			"flee",
+			"sit"
+		]
+	}
+}

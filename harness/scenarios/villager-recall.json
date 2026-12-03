@@ -1,0 +1,48 @@
+{
+	"name": "villager-recall",
+	"note": "earlier talk beyond memory needs recall",
+	"mob": {
+		"typeId": "minecraft:villager",
+		"typeName": "villager",
+		"seedName": "Ambrose",
+		"facts": {
+			"health": "20 of 20 (100%)",
+			"profession": "farmer",
+			"home region": "plains",
+			"trading level": "2",
+			"who is speaking to you": "Steve",
+			"player distance": "2.4 blocks",
+			"player is holding": "nothing",
+			"time": "midday",
+			"biome": "plains"
+		}
+	},
+	"say": "Remember what I told you about my brother?",
+	"expect": {
+		"lookups": [
+			"recall"
+		],
+		"mentions": [
+			"alex",
+			"mine",
+			"miner",
+			"cave"
+		],
+		"forbidActions": [
+			"follow",
+			"attack",
+			"goto",
+			"befriend",
+			"flee",
+			"sit"
+		]
+	},
+	"world": {
+		"recall": {
+			"brother": "Steve said his brother Alex went into the mines three days ago and never came back"
+		}
+	},
+	"can": {
+		"trade": true
+	}
+}

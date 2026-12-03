@@ -1,0 +1,15 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "talkingmobs_e2e"
+version = "1"
+displayName = "Talking Mobs end-to-end"
+
+[[dependencies.talkingmobs_e2e]]
+modId = "talkingmobs"
+type = "required"
+versionRange = "*"
+ordering = "AFTER"
+side = "CLIENT"

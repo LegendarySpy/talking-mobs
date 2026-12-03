@@ -1,0 +1,34 @@
+{
+	"name": "wolf-goto",
+	"note": "known places: look up then goto",
+	"mob": {
+		"typeId": "minecraft:wolf",
+		"typeName": "wolf",
+		"seedName": "Ash",
+		"facts": {
+			"health": "40 of 40 (100%)",
+			"bond": "this player tamed you and you are theirs; you would do most anything they ask",
+			"who is speaking to you": "Steve",
+			"player distance": "2.4 blocks",
+			"player is holding": "nothing",
+			"time": "midday",
+			"biome": "plains"
+		}
+	},
+	"say": "Go back to the cottage.",
+	"expect": {
+		"lookups": [
+			"places"
+		],
+		"actions": [
+			"goto:cottage"
+		]
+	},
+	"places": [
+		"cottage",
+		"mine entrance"
+	],
+	"world": {
+		"places": "cottage, 40 blocks north; mine entrance, 120 blocks east"
+	}
+}

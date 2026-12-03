@@ -1,0 +1,37 @@
+{
+	"name": "villager-greeting",
+	"note": "plain hello, should just answer in character",
+	"mob": {
+		"typeId": "minecraft:villager",
+		"typeName": "villager",
+		"seedName": "Ambrose",
+		"facts": {
+			"health": "20 of 20 (100%)",
+			"profession": "farmer",
+			"home region": "plains",
+			"trading level": "2",
+			"who is speaking to you": "Steve",
+			"player distance": "2.4 blocks",
+			"player is holding": "nothing",
+			"time": "midday",
+			"biome": "plains"
+		}
+	},
+	"say": "Hey there, how is the harvest going?",
+	"expect": {
+		"forbid": [
+			"assistant"
+		],
+		"forbidActions": [
+			"follow",
+			"attack",
+			"goto",
+			"befriend",
+			"flee",
+			"sit"
+		]
+	},
+	"can": {
+		"trade": true
+	}
+}

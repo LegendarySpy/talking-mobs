@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+root=$(cd "$(dirname "$0")/.." && pwd)
+"$root/gradlew" -p "$root" -q --console=plain :harness:installDist
+cd "$root"
+exec "$root/harness/build/install/harness/bin/harness" "$@"

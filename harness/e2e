@@ -1,0 +1,20 @@
+#!/bin/sh
+root=$(cd "$(dirname "$0")/.." && pwd)
+model=${1:-}
+targets=${TARGETS:-"26.3:fabric 26.3:neoforge 26.2:fabric 26.2:neoforge"}
+status=0
+for target in $targets; do
+	mc=${target%%:*}
+	loader=${target##*:}
+	report="$root/run/e2e-$loader-$mc/talkingmobs-e2e.txt"
+	rm -f "$report"
+	"$root/gradlew" -p "$root" -q --console=plain -Pmc="$mc" -Pe2eModel="$model" ":$loader:runE2e" > "$root/run/e2e-$loader-$mc.log" 2>&1
+	if [ -f "$report" ] && tail -1 "$report" | grep -q PASS; then
+		echo "PASS  $loader $mc"
+	else
+		echo "FAIL  $loader $mc  (see run/e2e-$loader-$mc.log)"
+		status=1
+	fi
+	[ -f "$report" ] && sed 's/^/      /' "$report"
+done
+exit $status

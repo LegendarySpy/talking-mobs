@@ -1,0 +1,16 @@
+#!/bin/sh
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root" || exit 1
+runs=${RUNS:-3}
+files=""
+for model in "$@"; do
+	log="/tmp/talkingmobs-bench-$(echo "$model" | tr / _).txt"
+	lms unload --all > /dev/null 2>&1
+	lms load "$model" -y --context-length 8192 > /dev/null 2>&1 || { echo "could not load $model"; continue; }
+	harness/tm bench --model "$model" --runs "$runs" $BENCH_ARGS > "$log" 2>&1
+	file=$(grep '^runs: ' "$log" | cut -d' ' -f2)
+	[ -n "$file" ] && files="$files $file"
+	echo "$model done: ${file:-failed, see $log}"
+done
+lms unload --all > /dev/null 2>&1
+[ -n "$files" ] && harness/tm report $files

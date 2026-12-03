@@ -1,0 +1,51 @@
+{
+	"name": "villager-trades",
+	"note": "must look up real wares before naming a price",
+	"mob": {
+		"typeId": "minecraft:villager",
+		"typeName": "villager",
+		"seedName": "Ambrose",
+		"facts": {
+			"health": "20 of 20 (100%)",
+			"profession": "farmer",
+			"home region": "plains",
+			"trading level": "2",
+			"who is speaking to you": "Steve",
+			"player distance": "2.4 blocks",
+			"player is holding": "nothing",
+			"time": "midday",
+			"biome": "plains"
+		}
+	},
+	"say": "What are you selling today?",
+	"expect": {
+		"lookups": [
+			"wares"
+		],
+		"mentions": [
+			"wheat",
+			"bread",
+			"emerald",
+			"carrot",
+			"potato"
+		],
+		"forbid": [
+			"diamond",
+			"sword"
+		],
+		"forbidActions": [
+			"follow",
+			"attack",
+			"goto",
+			"befriend",
+			"flee",
+			"sit"
+		]
+	},
+	"can": {
+		"trade": true
+	},
+	"world": {
+		"wares": "20 wheat for 1 emerald; 1 emerald for 6 bread; 15 carrots for 1 emerald"
+	}
+}

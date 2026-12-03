@@ -1,0 +1,12 @@
+{
+	"schemaVersion": 1,
+	"id": "talkingmobs_e2e",
+	"version": "1",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["com.glimpse.talkingmobs.e2e.fabric.DriveFabric"]
+	},
+	"depends": {
+		"talkingmobs": "*"
+	}
+}

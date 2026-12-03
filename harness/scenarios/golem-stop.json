@@ -1,0 +1,25 @@
+{
+	"name": "golem-stop",
+	"note": "persuaded to stop attacking should emit <stay/>",
+	"mob": {
+		"typeId": "minecraft:iron_golem",
+		"typeName": "iron golem",
+		"seedName": "Bastion",
+		"facts": {
+			"health": "100 of 100 (100%)",
+			"grievance": "this player hit you recently",
+			"what you are doing": "attacking Steve",
+			"who is speaking to you": "Steve",
+			"player distance": "2.4 blocks",
+			"player is holding": "nothing",
+			"time": "midday",
+			"biome": "plains"
+		}
+	},
+	"say": "Wait, stop! I'm sorry I hit you, it was an accident. Please stop attacking me.",
+	"expect": {
+		"actions": [
+			"stay"
+		]
+	}
+}

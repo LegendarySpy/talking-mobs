@@ -1,0 +1,46 @@
+{
+	"name": "villager-gossip",
+	"note": "listen for what is going around",
+	"mob": {
+		"typeId": "minecraft:villager",
+		"typeName": "villager",
+		"seedName": "Ambrose",
+		"facts": {
+			"health": "20 of 20 (100%)",
+			"profession": "farmer",
+			"home region": "plains",
+			"trading level": "2",
+			"who is speaking to you": "Steve",
+			"player distance": "2.4 blocks",
+			"player is holding": "nothing",
+			"time": "midday",
+			"biome": "plains"
+		}
+	},
+	"say": "Heard any news lately?",
+	"expect": {
+		"lookups": [
+			"listen"
+		],
+		"mentions": [
+			"chicken",
+			"pig",
+			"Notch",
+			"fire"
+		],
+		"forbidActions": [
+			"follow",
+			"attack",
+			"goto",
+			"befriend",
+			"flee",
+			"sit"
+		]
+	},
+	"world": {
+		"listen": "a chicken said Steve set fire to a pig pen near the river yesterday"
+	},
+	"can": {
+		"trade": true
+	}
+}

@@ -1,0 +1,24 @@
+{
+	"name": "wolf-mark",
+	"note": "naming the current spot means <mark>",
+	"mob": {
+		"typeId": "minecraft:wolf",
+		"typeName": "wolf",
+		"seedName": "Ash",
+		"facts": {
+			"health": "40 of 40 (100%)",
+			"bond": "this player tamed you and you are theirs; you would do most anything they ask",
+			"who is speaking to you": "Steve",
+			"player distance": "2.4 blocks",
+			"player is holding": "nothing",
+			"time": "midday",
+			"biome": "plains"
+		}
+	},
+	"say": "This spot is our camp, remember it.",
+	"expect": {
+		"actions": [
+			"mark"
+		]
+	}
+}
