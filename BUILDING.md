@@ -2,30 +2,40 @@
 
 ```
 ./gradlew build
+./gradlew -Pmc=26.2 build
 ```
 
-The jar lands in `build/libs/`. Gradle provisions Java 25 through the foojay resolver if you do not already have it, so a fresh clone should build with nothing installed but Gradle itself.
+Each builds a Fabric and a NeoForge jar for one Minecraft version, in `fabric/build/libs/` and `neoforge/build/libs/`. Gradle provisions Java 25 through the foojay resolver if you do not already have it.
 
-To launch a dev client with the mod already loaded:
+To launch a dev client with the mod loaded:
 
 ```
-./gradlew runClient
+./gradlew :fabric:runClient
+./gradlew :neoforge:runClient
 ```
 
 ## Toolchain
 
-Fabric, Mojang official mappings, Java 25. Versions live in `gradle.properties` and are the only place they are written down:
+Mojang official mappings, Java 25. Shared versions live in `gradle.properties`, and the ones that change with Minecraft live in `versions/<mc>.properties`:
 
-| | |
-| --- | --- |
-| `minecraft_version` | 26.2 |
-| `loader_version` | 0.19.3 |
-| `loom_version` | 1.17.17 |
-| `fabric_api_version` | 0.156.0+26.2 |
+| | 26.2 | 26.3 |
+| --- | --- | --- |
+| Fabric API | 0.161.0+26.2 | 0.168.0+26.3 |
+| NeoForge | 26.2.0.95 | 26.3.0.119 |
 
-Check these against https://fabricmc.net/develop before bumping. Loom is pinned to a release, `1.17-SNAPSHOT` moved under me twice.
+Fabric Loader 0.20.1, Loom 1.19.7, ModDevGradle 2.0.149, Gradle 9.9.3. Check https://fabricmc.net/develop and https://projects.neoforged.net/neoforged/neoforge before bumping.
 
 ## Layout
+
+```
+common/src/main/     everything, written against vanilla Minecraft only
+common/src/<mc>/     the few lines that differ between Minecraft versions
+common/src/e2e/      the in-game test driver
+fabric/  neoforge/   one small entrypoint each: config dir, key bindings, commands, HUD, tick
+harness/             the model bench, which runs without Minecraft
+```
+
+Inside `common/src/main/java/com/glimpse/talkingmobs/`:
 
 ```
 net/         one HTTP client, provider presets, diagnostics, speech, model catalog
@@ -38,27 +48,40 @@ config/      settings and their defaults
 util/        json on disk
 ```
 
-Everything is client side. There is one Mixin, `MobSoundAccessor`, which reaches the ambient sound for an entity type so a mob can speak in its own voice. It is declared `"required": false` with `defaultRequire: 0`, so if it ever fails to apply the mod keeps working and falls back to a small hardcoded table.
+Everything is client side. Two Mixins, `MobSoundAccessor` and `MobTargetAccessor`, are declared `"required": false` with `defaultRequire: 0`, so if one fails to apply the mod keeps working.
 
-## Talking to a model without the game
+## Benching models
 
-The prompt and the reply parser are ordinary classes with no Minecraft types in them, which makes them easy to poke at directly:
-
-- `PromptBuilder.system()` builds the system prompt from an `EntityContext`
-- `Dialogue.parse()` turns a raw reply into speech plus a list of actions
-- `AgentLoop.run()` is the multi-step loop, and takes a `ToolBox` you can stub
-
-If you are testing a new model, that is the path worth exercising. A model that scores well on chat can still be useless here because it never emits `<say>`, or emits an action tag with no words beside it.
-
-## CI
-
-`.github/workflows/build.yml` builds every push and pull request and uploads the jar as an artifact.
-
-`.github/workflows/release.yml` fires on a tag matching `v*` and creates a GitHub release with the mod jar and generated notes. Just the mod jar, the sources one is skipped.
+The prompt, the parser and the agent loop have no Minecraft types in them, so `harness/` runs them against any OpenAI-compatible endpoint with scripted mobs from `harness/scenarios/`:
 
 ```
-git tag v0.2.0
-git push origin v0.2.0
+harness/tm bench --model lfm3-1.7b --runs 3
+harness/tm chat --model lfm3-1.7b --scenario wolf-follow
+harness/tm prompt --scenario villager-trades
+harness/bench-models lfm3-1.7b ternary-bonsai-2-4b-mlx
 ```
 
-Set `mod_version` in `gradle.properties` to match the tag first. CI checks they agree.
+`bench` scores each reply on whether the mob spoke, kept it short, stayed in character, looked things up before answering, did what it agreed to and nothing it was not asked to, and only named things it was told about. Every run, with its raw model output, lands in `harness/results/`. `bench-models` loads each model in LM Studio in turn and prints one table at the end.
+
+A scenario is a JSON file: the mob and its facts, what its lookups return, the line said to it, and what a good answer contains.
+
+## Testing in the game
+
+```
+harness/e2e [model]
+```
+
+Launches a real client for each of Fabric and NeoForge on 26.2 and 26.3, creates a world, talks to a villager and a tamed wolf through `/tmob say`, and checks the wolf actually follows when it says it will. Each run writes `run/e2e-<loader>-<mc>/talkingmobs-e2e.txt` and screenshots of the bubbles. `TARGETS="26.3:fabric"` narrows it down. It needs LM Studio running.
+
+## Releasing
+
+Set `mod_version` in `gradle.properties`, then:
+
+```
+git tag -a v0.3.0 -m "0.3.0" -m "What changed, in a line or two."
+git push origin v0.3.0
+```
+
+`.github/workflows/release.yml` checks the tag against `mod_version`, builds all four jars, makes a GitHub release, and publishes each jar to Modrinth as its own version. The tag message after its first line becomes the release notes and the Modrinth changelog. The Modrinth step needs a `MODRINTH_TOKEN` repository secret with the "Create versions" scope, and skips itself with a warning if there is none.
+
+`.github/workflows/build.yml` builds both Minecraft versions on every push and pull request.

@@ -12,6 +12,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        mc: ['26.2', '26.3']
     steps:
       - uses: actions/checkout@v7
 
@@ -25,11 +28,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Build
-        run: ./gradlew build --stacktrace
+        run: ./gradlew -Pmc=${{ matrix.mc }} build --stacktrace
 
-      - name: Upload jar
+      - name: Upload jars
         uses: actions/upload-artifact@v7
         with:
-          name: talkingmobs-${{ github.sha }}
-          path: build/libs/*.jar
+          name: talkingmobs-${{ matrix.mc }}-${{ github.sha }}
+          path: '*/build/libs/talkingmobs-*.jar'
           if-no-files-found: error

@@ -8,8 +8,11 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        mc: ['26.2', '26.3']
     steps:
       - uses: actions/checkout@v7
 
@@ -31,12 +34,45 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Build
-        run: ./gradlew build --stacktrace
+        run: ./gradlew -Pmc=${{ matrix.mc }} :fabric:build :neoforge:build --stacktrace
 
-      - name: Publish release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jars-${{ matrix.mc }}
+          path: '*/build/libs/talkingmobs-*.jar'
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: jars-*
+          path: jars
+          merge-multiple: true
+
+      - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          jar=$(ls build/libs/*.jar | grep -v -- '-sources\.jar$')
-          gh release create "${GITHUB_REF_NAME}" "$jar" \
-            --generate-notes --title "${GITHUB_REF_NAME}"
+          git for-each-ref "refs/tags/${GITHUB_REF_NAME}" --format='%(contents:body)' > changelog.md
+          if [ -s changelog.md ]; then notes="--notes-file changelog.md"; else notes="--generate-notes"; fi
+          gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1 \
+            || gh release create "${GITHUB_REF_NAME}" $notes --title "${GITHUB_REF_NAME}"
+          gh release upload "${GITHUB_REF_NAME}" $(find jars -name '*.jar') --clobber
+          gh release view "${GITHUB_REF_NAME}" --json body --jq .body > changelog.md
+
+      - name: Modrinth
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: |
+          if [ -z "$MODRINTH_TOKEN" ]; then
+            echo "::warning::MODRINTH_TOKEN is not set, so nothing went to Modrinth"
+            exit 0
+          fi
+          .github/scripts/modrinth.sh "${GITHUB_REF_NAME#v}" changelog.md $(find jars -name '*.jar' | sort)

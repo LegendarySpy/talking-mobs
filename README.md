@@ -3,8 +3,8 @@
   <h1>Talking Mobs</h1>
   <p>Hold a key and talk out loud to anything alive in Minecraft.</p>
   <p>
-    <img src="https://img.shields.io/badge/Minecraft-26.2-62b47a?style=for-the-badge" alt="Minecraft 26.2" />
-    <img src="https://img.shields.io/badge/Fabric-client%20only-c9a227?style=for-the-badge" alt="Fabric, client only" />
+    <img src="https://img.shields.io/badge/Minecraft-26.2%20%7C%2026.3-62b47a?style=for-the-badge" alt="Minecraft 26.2 and 26.3" />
+    <img src="https://img.shields.io/badge/Fabric%20%7C%20NeoForge-client%20only-c9a227?style=for-the-badge" alt="Fabric and NeoForge, client only" />
     <img src="https://img.shields.io/badge/Java-25-e76f51?style=for-the-badge" alt="Java 25" />
   </p>
 </div>
@@ -19,7 +19,7 @@ Client side only, so you can run it on a normal server without anyone else insta
 
 ## What you need
 
-- Minecraft 26.2, Fabric Loader 0.19.3 or newer, and Fabric API
+- Minecraft 26.2 or 26.3, with either Fabric Loader 0.20.1 and Fabric API, or NeoForge
 - Java 25
 - Something to turn your voice into text: [Glimpse](https://tryglimpse.cc), or any OpenAI-compatible `/audio/transcriptions` endpoint
 - Something to write the replies: [LM Studio](https://lmstudio.ai), Ollama, llama.cpp, or a hosted provider
@@ -40,14 +40,18 @@ Local reply providers need no key, so the screen hides the box for them. Groq, O
 
 ## Which model to use
 
-I ran the mod's real prompt through what I had loaded locally, scoring whether the mob spoke, stayed in character, kept it short, and looked things up before answering.
+I ran the mod's real prompt through a dozen scripted conversations per model, three times each, scoring whether the mob spoke, kept it short, stayed in character, looked things up before answering, did what it agreed to and nothing else, and only named things it had been told about. `harness/` in this repo does the scoring, so you can run it on your own models.
 
-- **LFM2.5 2.6B** is what I use. Around nine seconds a reply, fifteen when it stops to look something up. Whether it remembers to look first is a coin flip, so a villager asked about its trades will sometimes invent one.
-- **Gemma 4 12B** writes better lines and always looks things up, but averaged about a minute an exchange. Fine if your GPU is better than mine.
+| model | score | median reply |
+| --- | --- | --- |
+| **Qwen3.5 4B** (GGUF) | 88% | 0.5s |
+| Gemma 4 E4B | 82% | 1.4s |
+| LFM3 1.7B | 78% | 0.8s |
+| Ternary Bonsai 2 2B | 74% | 0.4s |
 
-Timings are on an M2 MacBook Pro. Below about 1B the XML falls apart and mobs start replying with a bare action and no words.
+Timings are on an M2 Pro in LM Studio. **Qwen3.5 4B** is what I would use: it scored best, and it is the only one that reliably walked to the place it was sent. LFM3 is the pick if you are short on memory, at about 2 GB. Bonsai 2 2B is fast, but it tacks on actions nobody asked for, so a villager you greet may start following you.
 
-LFM2.5 is a reasoning model, and it spends 300 to 800 tokens thinking before it says anything. The reply budget defaults to 2048 to leave room for that. Set it lower and mobs go quiet, because the thinking eats the whole budget before they get a word out.
+Most of these are thinking models, and a mob that thinks takes 15 to 50 seconds to answer. The mod asks for no thinking by default (`/tmob set reasoning none`), which made LFM3 twenty times faster and raised its score. Some builds ignore that and always think: the MLX builds of Qwen3.5 and the larger Bonsai 2 models answered fewer than one time in five. Use the GGUF build of Qwen3.5.
 
 For Glimpse, any local model transcribes a short sentence in about a second. `parakeet_unified_en_int8` is the one I would recommend.
 
@@ -65,7 +69,7 @@ For Glimpse, any local model transcribes a short sentence in about a second. `pa
 | `/tmob say <words>` | talk without the microphone |
 | `/tmob speech provider\|endpoint\|key\|model\|language` | the listening half |
 | `/tmob llm provider\|endpoint\|key\|model` | the replying half |
-| `/tmob set <knob> <value>` | tokens, steps, temperature, sentences, memory, range, bubble timings |
+| `/tmob set <knob> <value>` | tokens, steps, temperature, reasoning, sentences, memory, range, bubble timings |
 | `/tmob feature <name> <true\|false>` | actions, events, surroundings, relationships, gossip, overhear, ambient, vision, trace |
 | `/tmob stats` | tokens spent this session, this world, and ever |
 | `/tmob forget [all]` | make one creature, or everyone, forget you |
@@ -114,7 +118,7 @@ A quiet reply is a few hundred prompt tokens, about 1,200 with everything on. Vi
 
 ## Building
 
-See [BUILDING.md](BUILDING.md). Short version: `./gradlew build`, and Gradle fetches Java 25 itself.
+See [BUILDING.md](BUILDING.md). Short version: `./gradlew build`, and Gradle fetches Java 25 itself. It also covers the model bench and the in-game test.
 
 ## License
 
