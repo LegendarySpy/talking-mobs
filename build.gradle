@@ -1,50 +1,60 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+	id 'net.neoforged.moddev' version "${moddev_version}" apply false
 }
 
-version = project.mod_version
-group = project.maven_group
+def target = new Properties()
+file("versions/${mc}.properties").withInputStream { target.load(it) }
+target.each { key, value -> ext.set(key, value) }
 
-loom {
-	mods {
-		"talkingmobs" {
-			sourceSet sourceSets.main
+subprojects {
+	apply plugin: 'java'
+	version = rootProject.mod_version
+	group = rootProject.maven_group
+
+	java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+	tasks.withType(JavaCompile).configureEach {
+		options.release = 25
+		options.encoding = 'UTF-8'
+	}
+}
+
+configure([project(':fabric'), project(':neoforge')]) {
+	base.archivesName = "talkingmobs-${project.name}-${rootProject.minecraft_version}"
+
+	sourceSets.main {
+		java.srcDir(rootProject.file('common/src/main/java'))
+		java.srcDir(rootProject.file("common/src/${rootProject.minecraft_version}/java"))
+		resources.srcDir(rootProject.file('common/src/main/resources'))
+	}
+
+	processResources {
+		def props = [
+			version: project.version,
+			minecraft_version: rootProject.minecraft_version,
+			next_minecraft_version: rootProject.next_minecraft_version,
+			loader_version: rootProject.loader_version,
+			neoforge_version: rootProject.neoforge_version,
+		]
+		inputs.properties(props)
+		filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml']) { expand(props) }
+	}
+
+	jar {
+		from(rootProject.file('LICENSE')) { rename { "${it}_talkingmobs" } }
+	}
+
+	sourceSets {
+		e2e {
+			java.srcDir(rootProject.file('common/src/e2e/java'))
+			compileClasspath += main.compileClasspath + main.output
+			runtimeClasspath += main.runtimeClasspath + main.output
 		}
 	}
-}
 
-dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-}
-
-processResources {
-	def version = project.version
-	inputs.property "version", version
-
-	filesMatching("fabric.mod.json") {
-		expand "version": version
-	}
-}
-
-tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
-	it.options.encoding = "UTF-8"
-}
-
-java {
-	toolchain {
-		languageVersion = JavaLanguageVersion.of(25)
-	}
-	withSourcesJar()
-}
-
-jar {
-	def projectName = project.name
-	inputs.property "projectName", projectName
-
-	from("LICENSE") {
-		rename { "${it}_$projectName" }
-	}
+	ext.e2eProperties = [
+		'talkingmobs.e2e.loader': project.name,
+		'talkingmobs.e2e.model': findProperty('e2eModel') ?: '',
+		'talkingmobs.e2e.endpoint': findProperty('e2eEndpoint') ?: 'http://127.0.0.1:1234',
+	]
 }

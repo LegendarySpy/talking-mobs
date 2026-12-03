@@ -1,0 +1,35 @@
+{
+	"schemaVersion": 1,
+	"id": "talkingmobs",
+	"version": "${version}",
+	"name": "Talking Mobs",
+	"description": "Talk out loud to mobs. On-device speech, your own LLM.",
+	"authors": [
+		"Garon"
+	],
+	"license": "MIT",
+	"icon": "assets/talkingmobs/icon.png",
+	"contact": {
+		"homepage": "https://github.com/LegendarySpy/talking-mobs",
+		"sources": "https://github.com/LegendarySpy/talking-mobs",
+		"issues": "https://github.com/LegendarySpy/talking-mobs/issues"
+	},
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"com.glimpse.talkingmobs.fabric.TalkingMobsFabric"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=${loader_version}",
+		"minecraft": "~${minecraft_version}",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"mixins": [
+		{
+			"config": "talkingmobs.mixins.json",
+			"environment": "client"
+		}
+	]
+}

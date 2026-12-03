@@ -1,0 +1,30 @@
+plugins {
+	id 'net.neoforged.moddev'
+}
+
+neoForge {
+	version = rootProject.neoforge_version
+	mods {
+		talkingmobs {
+			sourceSet sourceSets.main
+		}
+		talkingmobs_e2e {
+			sourceSet sourceSets.e2e
+		}
+	}
+	runs {
+		client {
+			client()
+			gameDirectory = rootProject.file("run/neoforge-${rootProject.minecraft_version}")
+		}
+		e2e {
+			client()
+			sourceSet = sourceSets.e2e
+			loadedMods = [mods.talkingmobs, mods.talkingmobs_e2e]
+			gameDirectory = rootProject.file("run/e2e-neoforge-${rootProject.minecraft_version}")
+			e2eProperties.each { key, value -> systemProperty key, value }
+		}
+	}
+}
+
+neoForge.addModdingDependenciesTo(sourceSets.e2e)

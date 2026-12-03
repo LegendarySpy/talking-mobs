@@ -1,0 +1,31 @@
+plugins {
+	id 'net.fabricmc.fabric-loom'
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
+}
+
+loom {
+	mods {
+		talkingmobs {
+			sourceSet sourceSets.main
+		}
+		talkingmobs_e2e {
+			sourceSet sourceSets.e2e
+		}
+	}
+	runs {
+		client {
+			runDir = "../run/fabric-${rootProject.minecraft_version}"
+		}
+		e2e {
+			inherit client
+			source sourceSets.e2e
+			runDir = "../run/e2e-fabric-${rootProject.minecraft_version}"
+			e2eProperties.each { key, value -> property key, value }
+		}
+	}
+}
